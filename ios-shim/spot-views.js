@@ -551,7 +551,7 @@ const SpotViews = (() => {
       }
       const jobs = await native.dl.add({ url, format, dir: State.settings().downloadDir, playlist: false, addToLibrary: true, meta: typeof discoverMeta === 'function' && url === r.url ? discoverMeta(r) : null });
       if (jobs[0]) dlByUrl.set(r.url, jobs[0]);
-      addRecentSearch({ k: 'q', v: searchQ.trim() });
+      if (searchMode && searchQ && searchQ.trim()) addRecentSearch({ k: 'q', v: searchQ.trim() });
       UI.toast(`Downloading "${r.title}"`);
       SpotUI.haptic('medium');
       el && el._paint && el._paint();

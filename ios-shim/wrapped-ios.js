@@ -112,7 +112,7 @@ const Wrapped = (() => {
 
   async function slides(R, name) {
     const S = [];
-    const first = (R.period === 'year' ? 'this year' : R.period === 'all' ? 'so far' : R.period === '30' ? 'this month' : 'these six months');
+    const first = (!R.timed ? 'so far' : R.period === 'year' ? 'this year' : R.period === 'all' ? 'so far' : R.period === '30' ? 'this month' : 'these six months');
     S.push(frame(PAL[0], `<div class="wr-t"><h1>Hi ${esc2(name)}</h1><p>Your Aurora Wrapped is ready. Are you?</p></div>`, { share: false }));
     S.push(frame(PAL[1], `<div class="wr-t"><h2>You listened for ${fmt(R.minutes)} minutes ${first}</h2><p>${R.minutes >= 120 ? `That's about ${fmt(R.minutes / 110)} movies back to back.` : 'Just getting started.'}</p></div>`));
     if (R.bigDay) S.push(frame(PAL[7], `<div class="wr-t"><h2>Your biggest listening day was ${new Date(R.bigDay.at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })} with ${fmt(R.bigDay.min)} minutes</h2><p>Where do you find the time?</p></div>`));
