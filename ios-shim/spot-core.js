@@ -216,6 +216,7 @@ const SpotUI = (() => {
           <button class="sp-dr-add"><span class="sp-dr-plus">${icon('plus', 20)}</span><div><b>Add profile</b><span>Add a profile for someone else</span></div></button>
         </div>
         <div class="sp-dr-h">Your music</div>
+        <button class="sp-dr-item" data-a="wrapped">${icon('sparkle', 24)}<span>Aurora Wrapped</span><em>New</em></button>
         <button class="sp-dr-item" data-a="stats">${icon('stats', 24)}<span>Listening stats</span></button>
         <button class="sp-dr-item" data-a="recents">${icon('history', 24)}<span>Recents</span></button>
         <button class="sp-dr-item" data-a="updates">${icon('megaphone', 24)}<span>Your Updates</span>${upd ? '<i class="sp-dot"></i>' : ''}</button>
@@ -247,7 +248,7 @@ const SpotUI = (() => {
       identify: () => App.go('identify'), stats: () => App.go('spstats'), recents: () => App.go('sprecents'), updates: () => SpotViews.updates(),
       account: () => App.go('account'), settings: () => App.go('settings'), friends: () => App.go('friends'),
       addfriend: () => App.go('friends'), together: () => App.go('together'), signing: () => Signing.sheet(), personalize: () => App.go('personalize'),
-      downloader: () => App.go('downloader'), store: () => App.go('store'), sound: () => App.go('sound'), dj: () => App.go('djpage'), connect: () => App.go('connectpage'),
+      downloader: () => App.go('downloader'), wrapped: () => App.go('wrapped'), store: () => App.go('store'), sound: () => App.go('sound'), dj: () => App.go('djpage'), connect: () => App.go('connectpage'),
     })[b.dataset.a]()));
     $$('.sp-dr-friend[data-code]', d).forEach((b) => b.onclick = () => go(() => App.go('friendlib', b.dataset.code)));
     S.drawer = true;
@@ -270,7 +271,7 @@ const SpotUI = (() => {
   function tabOf(view) {
     if (['home', 'search', 'yourlib', 'store'].includes(view)) return view;
     if (['discover'].includes(view)) return 'search';
-    if (['collection', 'spstats', 'sprecents', 'ytm', 'sound', 'djpage', 'connectpage', 'personalize'].includes(view)) return lastTab;
+    if (['collection', 'spstats', 'sprecents', 'ytm', 'wrapped', 'sound', 'djpage', 'connectpage', 'personalize'].includes(view)) return lastTab;
     return lastTab;
   }
   function renderTabs() {
@@ -313,6 +314,7 @@ const SpotUI = (() => {
     if (typeof StoreX !== 'undefined') StoreX.install();
     if (typeof YtmPages !== 'undefined') YtmPages.install();
     if (typeof Sound !== 'undefined') Sound.install();
+    if (typeof Wrapped !== 'undefined') Wrapped.install();
     if (typeof DJ !== 'undefined') DJ.install();
     if (typeof Connect !== 'undefined') Connect.install();
     if (typeof SpotJam !== 'undefined') SpotJam.install();

@@ -57,7 +57,7 @@ const SpotViews = (() => {
   const countPlay = State.countPlay;
   State.countPlay = (id) => {
     countPlay(id);
-    const h = (State.prefs().spHistory || []).slice(-2999);
+    const h = (State.prefs().spHistory || []).slice(-11999);
     h.push({ id, at: Date.now() });
     State.S.p.prefs.spHistory = h; // saved with the next prefs write
   };
