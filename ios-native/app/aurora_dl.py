@@ -726,7 +726,12 @@ def browse(arg):
         artist_name = ', '.join(names) or (sub.split('•')[1].strip() if '•' in sub and len(sub.split('•')) > 1 else '')
         out['artist'] = artist_name
     tracks = []
-    for shelf in _walk(data, 'musicShelfRenderer'):
+    shelves = list(_walk(data, 'musicShelfRenderer')) + list(_walk(data, 'musicPlaylistShelfRenderer'))
+    more_id = ''
+    for shelf in shelves:
+        if not more_id:
+            more_id = ((((shelf.get('bottomEndpoint') or {}).get('browseEndpoint') or {}).get('browseId'))
+                       or (((((shelf.get('title') or {}).get('runs') or [{}])[0].get('navigationEndpoint') or {}).get('browseEndpoint') or {}).get('browseId')) or '')
         for c in shelf.get('contents') or []:
             it = c.get('musicResponsiveListItemRenderer') or {}
             r = _ytm_item(it)
@@ -740,6 +745,9 @@ def browse(arg):
                     r['thumbnail'] = thumb
             tracks.append(r)
     out['tracks'] = tracks
+    out['moreId'] = more_id if more_id.startswith('VL') or more_id.startswith('MPSP') else ''
+    if not is_album and not title and tracks:
+        out['type'] = 'songs'
     if not is_album:
         albums = []
         for car in _walk(data, 'musicCarouselShelfRenderer'):

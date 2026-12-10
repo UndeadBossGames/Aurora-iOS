@@ -982,6 +982,9 @@ const SpotViews = (() => {
       <div class="sp-art-name"><h1>${esc(name)}</h1><span class="sp-verified-line">${icon('checkCircle', 16)} In your library</span></div>
     </div>`);
     root.appendChild(head);
+    const full = html(`<button class="ytm-lib" style="margin:8px 0 0">${icon('search', 20)}<b>All songs & albums</b><span>Full discography</span>${icon('chevronRight', 18)}</button>`);
+    full.onclick = () => YtmPages.openArtist(name);
+    root.appendChild(full);
     const bar = html(`<div class="sp-art-body">
       <div class="sp-art-listeners">${plural(ts.length, ts.some(isVid) ? 'item' : 'song')} • ${plural(totalPlays, 'play')}</div>
       <div class="sp-coll-actions">

@@ -92,7 +92,7 @@ const SpotPlayer = (() => {
     $('.sp-np-share', np).onclick = () => Player.current && SpotUI.share(Player.current);
     $('.sp-np-queue', np).onclick = openQueue;
     $('.sp-np-timer', np).onclick = timerSheet;
-    $('.sp-np-artist', np).onclick = () => { const t = Player.current; if (t && t.artist !== 'Unknown artist') { close(); App.go('collection', 'artist:' + t.artist); } };
+    $('.sp-np-artist', np).onclick = () => { const t = Player.current; if (t && t.artist !== 'Unknown artist') { close(); YtmPages.openArtist(t.artist); } };
     $('.sp-np-title', np).onclick = () => { const t = Player.current; if (t && t.album) { close(); App.go('collection', 'album:' + t.artist + '\u0001' + t.album); } };
     // scrubbing
     const bar = $('.sp-np-bar', np);
@@ -262,7 +262,7 @@ const SpotPlayer = (() => {
       const followed = State.isPinned('artist:' + t.artist);
       const a = html(`<section class="sp-npc sp-about-np"><div class="sp-about-np-img" style="background-image:url('${esc(SpotViews.artistCover(t.artist))}')"><b>About the artist</b></div><div class="sp-about-np-t"><b>${esc(t.artist)}</b><div><span>${SpotUI.plural(ts.length, 'song')} in your library</span><button class="sp-pill sm">${followed ? 'Following' : 'Follow'}</button></div></div></section>`);
       $('.sp-pill', a).onclick = (e) => { e.stopPropagation(); State.togglePin('artist:' + t.artist); e.target.textContent = State.isPinned('artist:' + t.artist) ? 'Following' : 'Follow'; };
-      a.onclick = () => { close(); App.go('collection', 'artist:' + t.artist); };
+      a.onclick = () => { close(); YtmPages.openArtist(t.artist); };
       box.appendChild(a);
     }
     // credits
@@ -311,7 +311,7 @@ const SpotPlayer = (() => {
       { icon: 'addCircle', label: 'Add to playlist', action: () => SpotUI.playlistPicker([t.id]) },
       { icon: 'queue', label: 'Add to queue', action: () => { Player.addToQueue([t.id]); UI.toast('Added to queue'); } },
       { icon: 'radio', label: 'Go to radio', action: () => SpotViews.playRadio(t.artist, t.id) },
-      t.artist !== 'Unknown artist' ? { icon: 'user', label: 'Go to artist', action: () => { close(); App.go('collection', 'artist:' + t.artist); } } : null,
+      t.artist !== 'Unknown artist' ? { icon: 'user', label: 'View artist', sub: 'All their songs and albums', action: () => { close(); YtmPages.openArtist(t.artist); } } : null,
       { icon: 'lyrics', label: 'Lyrics', action: openLyrics },
       { icon: 'timer', label: Timer.label() ? `Sleep timer (${Timer.label()})` : 'Sleep timer', action: timerSheet },
       { icon: 'speed', label: `Playback speed (${media().playbackRate || 1}×)`, action: speedSheet },
