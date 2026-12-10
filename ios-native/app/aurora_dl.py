@@ -615,27 +615,143 @@ def poll(arg=None):
 _YTM_SONGS = 'EgWKAQIIAWoMEA4QChADEAQQCRAF'   # YouTube Music search filter: Songs
 
 
-def _ytm_search(q, n):
-    """YouTube Music's own Songs search: official releases with artist, album, length and cover art."""
+_YTM_ALBUMS = 'EgWKAQIYAWoMEA4QChADEAQQCRAF'   # filter: Albums
+_YTM_ARTISTS = 'EgWKAQIgAWoMEA4QChADEAQQCRAF'  # filter: Artists
+
+
+def _ytm_post(endpoint, payload):
     from yt_dlp.networking import Request
-    body = json.dumps({'context': {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20241106.01.00', 'hl': 'en', 'gl': 'US'}},
-                       'query': q, 'params': _YTM_SONGS}).encode()
-    req = Request('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', data=body,
+    body = json.dumps({'context': {'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20241106.01.00', 'hl': 'en', 'gl': 'US'}}, **payload}).encode()
+    req = Request(f'https://music.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false', data=body,
                   headers={'Content-Type': 'application/json', 'Origin': 'https://music.youtube.com', 'Referer': 'https://music.youtube.com/'})
     with yt_dlp.YoutubeDL({'quiet': True, 'logger': _Logger(), 'socket_timeout': 20}) as ydl:
-        data = json.loads(ydl.urlopen(req).read().decode('utf-8', 'replace'))
+        return json.loads(ydl.urlopen(req).read().decode('utf-8', 'replace'))
+
+
+def _walk(o, key):
+    """Every value stored under `key` anywhere inside a YouTube Music response."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == key:
+                yield v
+            else:
+                yield from _walk(v, key)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v, key)
+
+
+def _runs(x):
+    return ''.join(r.get('text', '') for r in ((x or {}).get('runs') or []))
+
+
+def _thumb(o, size=544):
+    ts = []
+    for t in _walk(o, 'thumbnails'):
+        ts += [x for x in t if isinstance(x, dict) and x.get('url')]
+    if not ts:
+        return ''
+    return re.sub(r'=w\d+-h\d+[^&]*', f'=w{size}-h{size}', ts[-1]['url'])
+
+
+def _ytm_search(q, n, params=_YTM_SONGS):
+    """YouTube Music's own search: official releases with artist, album, length and cover art."""
+    data = _ytm_post('search', {'query': q, 'params': params})
     out = []
     tabs = (((data.get('contents') or {}).get('tabbedSearchResultsRenderer') or {}).get('tabs') or [])
     for tab in tabs:
         sections = ((((tab.get('tabRenderer') or {}).get('content') or {}).get('sectionListRenderer') or {}).get('contents') or [])
         for sec in sections:
             for c in ((sec.get('musicShelfRenderer') or {}).get('contents') or []):
-                r = _ytm_item(c.get('musicResponsiveListItemRenderer') or {})
+                it = c.get('musicResponsiveListItemRenderer') or {}
+                r = _ytm_item(it) if params == _YTM_SONGS else _ytm_card(it, 'artist' if params == _YTM_ARTISTS else 'album')
                 if r:
                     out.append(r)
                 if len(out) >= n:
                     return out
     return out
+
+
+def _ytm_card(it, kind):
+    """An album or artist row from a search."""
+    cols = [((c.get('musicResponsiveListItemFlexColumnRenderer') or {}).get('text') or {}) for c in it.get('flexColumns') or []]
+    bid = (((it.get('navigationEndpoint') or {}).get('browseEndpoint') or {}).get('browseId'))
+    if not cols or not bid:
+        return None
+    sub = [t.strip() for t in _runs(cols[1] if len(cols) > 1 else {}).split('•') if t.strip()]
+    sub = [t for t in sub if t.lower() not in ('album', 'ep', 'single', 'artist')]
+    explicit = any((((b.get('musicInlineBadgeRenderer') or {}).get('icon') or {}).get('iconType') == 'MUSIC_EXPLICIT_BADGE') for b in (it.get('badges') or []))
+    r = {'kind': kind, 'id': bid, 'browseId': bid, 'source': 'YouTube', 'title': _runs(cols[0]), 'thumbnail': _thumb(it.get('thumbnail')), 'square': True, 'explicit': explicit}
+    if kind == 'album':
+        r['channel'] = sub[0] if sub else ''
+        r['year'] = sub[1] if len(sub) > 1 else ''
+    else:
+        r['channel'] = sub[0] if sub else 'Artist'
+    return r
+
+
+def browse(arg):
+    """An album page (its tracks) or an artist page (top songs + albums)."""
+    a = _load(arg)
+    bid = str(a.get('id') or '')
+    if not bid:
+        return json.dumps({'ok': False, 'error': 'Missing id'})
+    try:
+        data = _ytm_post('browse', {'browseId': bid})
+    except Exception as e:
+        return json.dumps({'ok': False, 'error': _clean_error(e)})
+    is_album = bid.startswith('MPRE')
+    head = {}
+    for key in ('musicResponsiveHeaderRenderer', 'musicDetailHeaderRenderer', 'musicImmersiveHeaderRenderer', 'musicVisualHeaderRenderer'):
+        for h in _walk(data.get('header') or data.get('contents') or {}, key):
+            head = h
+            break
+        if head:
+            break
+    if not head:
+        for key in ('musicResponsiveHeaderRenderer', 'musicDetailHeaderRenderer', 'musicImmersiveHeaderRenderer', 'musicVisualHeaderRenderer'):
+            for h in _walk(data, key):
+                head = h
+                break
+            if head:
+                break
+    title = _runs(head.get('title'))
+    sub = _runs(head.get('subtitle')) or _runs(head.get('straplineTextOne'))
+    thumb = _thumb(head.get('thumbnail') or head.get('foregroundThumbnail') or head, 800)
+    out = {'ok': True, 'type': 'album' if is_album else 'artist', 'id': bid, 'title': title, 'subtitle': sub, 'thumbnail': thumb}
+    artist_name = ''
+    if is_album:
+        runs = ((head.get('straplineTextOne') or {}).get('runs') or []) or ((head.get('subtitle') or {}).get('runs') or [])
+        names = [r['text'] for r in runs if (((r.get('navigationEndpoint') or {}).get('browseEndpoint') or {}).get('browseEndpointContextSupportedConfigs') or {}).get('browseEndpointContextMusicConfig', {}).get('pageType', '').endswith('ARTIST')]
+        artist_name = ', '.join(names) or (sub.split('•')[1].strip() if '•' in sub and len(sub.split('•')) > 1 else '')
+        out['artist'] = artist_name
+    tracks = []
+    for shelf in _walk(data, 'musicShelfRenderer'):
+        for c in shelf.get('contents') or []:
+            it = c.get('musicResponsiveListItemRenderer') or {}
+            r = _ytm_item(it)
+            if not r:
+                continue
+            if not r['channel']:
+                r['channel'] = artist_name or title
+            if is_album:
+                r['album'] = title
+                if not r['thumbnail'] or 'ytimg' in r['thumbnail']:
+                    r['thumbnail'] = thumb
+            tracks.append(r)
+    out['tracks'] = tracks
+    if not is_album:
+        albums = []
+        for car in _walk(data, 'musicCarouselShelfRenderer'):
+            label = _runs(((car.get('header') or {}).get('musicCarouselShelfBasicHeaderRenderer') or {}).get('title'))
+            for c in car.get('contents') or []:
+                it = c.get('musicTwoRowItemRenderer') or {}
+                b2 = (((it.get('navigationEndpoint') or {}).get('browseEndpoint') or {}).get('browseId')) or ''
+                if b2.startswith('MPRE'):
+                    albums.append({'kind': 'album', 'id': b2, 'browseId': b2, 'title': _runs(it.get('title')), 'channel': title, 'year': _runs(it.get('subtitle')).split('•')[-1].strip(),
+                                   'thumbnail': _thumb(it.get('thumbnailRenderer')), 'section': label, 'source': 'YouTube', 'square': True})
+        out['albums'] = albums
+    return json.dumps(out)
 
 
 def _ytm_item(it):
@@ -647,7 +763,8 @@ def _ytm_item(it):
         return None
     title = ''.join(r.get('text', '') for r in cols[0])
     artists, album, dur, plain = [], '', 0, []
-    for r in (cols[1] if len(cols) > 1 else []):
+    fixed = [r for c in it.get('fixedColumns') or [] for r in ((((c.get('musicResponsiveListItemFixedColumnRenderer') or {}).get('text') or {}).get('runs')) or [])]
+    for r in (cols[1] if len(cols) > 1 else []) + fixed:
         t = r.get('text', '')
         if t.strip() in ('•', '&', ',', ''):
             continue
@@ -685,6 +802,11 @@ def search(arg):
         return json.dumps({'ok': True, 'results': []})
     sc = a.get('source') == 'soundcloud'
     songs = a.get('source') == 'songs'  # YouTube Music "Songs": official audio releases
+    if a.get('source') in ('albums', 'artists'):
+        try:
+            return json.dumps({'ok': True, 'results': _ytm_search(q, max(1, min(30, int(a.get('limit') or 12))), _YTM_ALBUMS if a.get('source') == 'albums' else _YTM_ARTISTS)})
+        except Exception as e:
+            return json.dumps({'ok': False, 'error': _clean_error(e)})
     n = max(1, min(12 if sc else 30, int(a.get('limit') or 18)))
     if songs:
         try:
