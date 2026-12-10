@@ -73,6 +73,7 @@ const Signing = (() => {
     </div>`;
     SpotUI.sheet([
       { icon: 'bell', round: true, label: remindOn() ? 'Reminders are on' : 'Remind me before it expires', sub: 'A notification a day before, and 3 hours before', on: remindOn(), action: toggleRemind },
+      { icon: 'clock', round: true, label: info.manual ? 'Counting from the day you tapped "I just re-signed"' : info.estimated ? 'Estimated from when Aurora was installed' : 'Read from Aurora\'s signing profile', sub: info.team ? 'Team: ' + info.team : 'This is where the date above comes from', action: () => {} },
       { icon: 'check', round: true, label: 'I just re-signed', sub: 'Restart the 7-day countdown from now', action: justResigned },
       { icon: 'laptop', round: true, label: 'How to re-sign', sub: 'Takes about a minute with your PC', action: howTo },
       { icon: 'external', round: true, label: 'Get Sideloadly', sub: 'sideloadly.io', action: () => native.shell.openExternal('https://sideloadly.io') },

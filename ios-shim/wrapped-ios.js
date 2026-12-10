@@ -261,7 +261,7 @@ const Wrapped = (() => {
     const home = Views.home;
     if (home && !home.__wr) {
       const r = home.render;
-      Views.home = Object.assign(Object.create(home), home, { __wr: true, render(root, ...a) { const out = r.call(this, root, ...a); const first = $('.sp-head, .sp-top', root); root.appendChild ? (first ? first.after(homeCard()) : root.prepend(homeCard())) : 0; return out; } });
+      Views.home = Object.assign(Object.create(home), home, { __wr: true, render(root, ...a) { const out = r.call(this, root, ...a); const top = root.querySelector('.sp-home-top'); const card = homeCard(); top ? top.after(card) : root.prepend(card); return out; } });
     }
   }
   return { install, play, compute };
