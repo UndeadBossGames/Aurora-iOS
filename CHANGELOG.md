@@ -2,6 +2,13 @@
 
 Every version is a git tag. To get an older build, download its .ipa from Releases.
 
+## v1.8.0
+- **Equalizer & Sound:** a 10-band equalizer with 25 presets (Bass Booster, Rock, Hip-Hop, Jazz, Vocal Booster, Night and more), a live curve, preamp, quick bass/treble/vocal boosts, left/right balance, mono audio, a volume leveler and playback speed. It runs in the native audio engine, so it works with the screen locked and through AirPods.
+- **Albums & artists in the downloader:** in Search, switch YouTube results to Albums or Artists. Open an album to see every song (explicit ones marked) and download the whole album or single songs; open an artist for popular songs plus their albums, singles and EPs.
+- **Re-sign countdown fixed:** it looks for the app's profile in more places, falls back to an estimate from when Aurora was installed instead of claiming it never expires, and has an "I just re-signed" button that restarts the 7-day timer.
+- **Store, much bigger:** new App icon tab (26 home-screen icons), Colors (22 accents, 12 backgrounds, your own color picker), Style (cover shape, density, corners, tab bar, mini player, text weight, moving aurora, film grain and more), 20 fonts, and 18 more themes.
+- **Everything in order:** the side menu is now grouped (Your music, Get music, Make it yours, Account). AI DJ and Connected apps have their own pages and Sound & Equalizer sits next to Personalize, instead of being buried inside other screens.
+
 ## v1.7.0
 - **Music like Spotify:** songs now play through iOS's own audio engine. They keep playing (and move on to the next song) with the app closed or the phone locked, the lock screen and Control Center show what's playing with cover art, and AirPods, headphone and lock-screen controls work: play, pause, skip, go back and scrub. Calls and Siri pause the music and it comes back after; unplugging headphones pauses it. The output device (AirPods, speakers, AirPlay) shows in the player, with iOS's own picker.
 - **Live scrubbing:** drag the progress bar and hear the song as you move.
