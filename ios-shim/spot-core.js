@@ -300,6 +300,7 @@ const SpotUI = (() => {
     if (typeof SpotDL !== 'undefined') SpotDL.install();
     if (typeof Signing !== 'undefined') Signing.install();
     if (typeof Personalize !== 'undefined') Personalize.install();
+    if (typeof StoreX !== 'undefined') StoreX.install();
     if (typeof DJ !== 'undefined') DJ.install();
     if (typeof Connect !== 'undefined') Connect.install();
     if (typeof SpotJam !== 'undefined') SpotJam.install();
