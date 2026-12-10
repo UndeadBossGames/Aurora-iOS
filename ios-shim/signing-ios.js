@@ -25,8 +25,18 @@ const Signing = (() => {
   const remindOn = () => State.settings().resignReminders !== false;
 
   async function load() {
-    if (!plug || !plug.signing) return;
-    try { info = await plug.signing(); } catch { info = null; }
+    if (plug && plug.signing) { try { info = await plug.signing(); } catch { info = null; } }
+    // The phone couldn't tell us (or only estimated): honor a date the user set with "I just re-signed".
+    const man = Number(State.settings().resignedAt) || 0;
+    if (man && (!info || !info.ok || info.estimated || man > (info.created || 0))) {
+      info = { ...(info || {}), ok: true, manual: true, estimated: false, created: man, expires: man + 7 * 864e5 };
+    }
+    // Nothing readable at all (e.g. a desktop browser): count from the first time Aurora ran.
+    if ((!info || !info.ok) && (plug || window.Capacitor)) {
+      let first = Number(State.settings().firstRunAt) || 0;
+      if (!first) { first = Date.now(); State.setSetting('firstRunAt', first); }
+      info = { ok: true, estimated: true, created: first, expires: first + 7 * 864e5 };
+    }
     if (info && info.ok && remindOn() && plug.remind) plug.remind({ expires: info.expires, ask: false }).catch(() => {});
     listeners.forEach((f) => { try { f(); } catch {} });
     paint();
@@ -54,19 +64,25 @@ const Signing = (() => {
   }
 
   function sheet() {
-    if (!info || !info.ok) { UI.toast('This copy of Aurora doesn\'t expire.'); return; }
+    if (!info || !info.ok) { UI.toast('Couldn\'t work out when Aurora expires.'); return; }
     const lv = level();
     const head = `<div class="sg-head" data-signing="sheet" data-level="${lv}">
       <div class="sg-ring-wrap">${ring(132)}<div class="sg-ring-t"><b data-signing-time="short">${esc(fmt(left()))}</b><span>left</span></div></div>
       <h3>${lv === 'expired' ? 'Aurora needs re-signing' : 'Re-sign Aurora before it expires'}</h3>
-      <p>${lv === 'expired' ? 'Re-install it with Sideloadly to keep using it.' : `It stops opening ${esc(when())}.`} Re-signing keeps all your music, playlists and settings.</p>
+      <p>${lv === 'expired' ? 'Re-install it with Sideloadly to keep using it.' : `It stops opening ${info.estimated ? 'around ' : ''}${esc(when())}.`}${info.estimated ? ' (Estimated from when it was installed.)' : ''} Re-signing keeps all your music, playlists and settings.</p>
     </div>`;
     SpotUI.sheet([
       { icon: 'bell', round: true, label: remindOn() ? 'Reminders are on' : 'Remind me before it expires', sub: 'A notification a day before, and 3 hours before', on: remindOn(), action: toggleRemind },
+      { icon: 'check', round: true, label: 'I just re-signed', sub: 'Restart the 7-day countdown from now', action: justResigned },
       { icon: 'laptop', round: true, label: 'How to re-sign', sub: 'Takes about a minute with your PC', action: howTo },
       { icon: 'external', round: true, label: 'Get Sideloadly', sub: 'sideloadly.io', action: () => native.shell.openExternal('https://sideloadly.io') },
     ], { head, cls: 'sg-sheet' });
     paint();
+  }
+  async function justResigned() {
+    State.setSetting('resignedAt', Date.now());
+    await load();
+    UI.toast('Countdown restarted: 7 days');
   }
   async function toggleRemind() {
     const on = !remindOn();

@@ -562,28 +562,60 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
     // MARK: signing (free Apple ID installs expire after 7 days)
 
     /// Reads the app's own provisioning profile: when it was signed and when iOS will stop opening it.
+    /// Sideloadly can put the profile in a different place or strip it, so this looks in several spots,
+    /// and when none can be read it estimates from when the app was installed (free accounts: 7 days).
     @objc func signing(_ call: CAPPluginCall) {
-        guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
-              let data = FileManager.default.contents(atPath: path),
-              let start = data.range(of: Data("<?xml".utf8)),
-              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
-              let plist = try? PropertyListSerialization.propertyList(from: data.subdata(in: start.lowerBound..<end.upperBound), options: [], format: nil) as? [String: Any],
-              let exp = plist["ExpirationDate"] as? Date else {
-            call.resolve(["ok": false])   // simulator / App Store build: nothing expires
+        let fm = FileManager.default
+        var paths: [String] = []
+        if let p = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") { paths.append(p) }
+        paths.append(Bundle.main.bundlePath + "/embedded.mobileprovision")
+        if let items = try? fm.contentsOfDirectory(atPath: Bundle.main.bundlePath) {
+            for n in items where n.hasSuffix(".mobileprovision") { paths.append(Bundle.main.bundlePath + "/" + n) }
+        }
+        var tried: [String] = []
+        for path in paths where !tried.contains(path) {
+            tried.append(path)
+            guard let data = fm.contents(atPath: path), let plist = AuroraAudioPlugin.profilePlist(data),
+                  let exp = plist["ExpirationDate"] as? Date else { continue }
+            let created = plist["CreationDate"] as? Date
+            let ent = plist["Entitlements"] as? [String: Any] ?? [:]
+            let days = created.map { exp.timeIntervalSince($0) / 86400 } ?? 0
+            call.resolve([
+                "ok": true, "source": "profile",
+                "expires": exp.timeIntervalSince1970 * 1000,
+                "created": (created?.timeIntervalSince1970 ?? 0) * 1000,
+                "team": plist["TeamName"] as? String ?? "",
+                "profile": plist["Name"] as? String ?? "",
+                "free": days > 0 && days < 8,
+                "devMode": ent["get-task-allow"] as? Bool ?? false,
+            ])
             return
         }
-        let created = plist["CreationDate"] as? Date
-        let ent = plist["Entitlements"] as? [String: Any] ?? [:]
-        let days = created.map { exp.timeIntervalSince($0) / 86400 } ?? 0
-        call.resolve([
-            "ok": true,
-            "expires": exp.timeIntervalSince1970 * 1000,
-            "created": (created?.timeIntervalSince1970 ?? 0) * 1000,
-            "team": plist["TeamName"] as? String ?? "",
-            "profile": plist["Name"] as? String ?? "",
-            "free": days > 0 && days < 8,     // free Apple ID: 7 days; paid developer account: a year
-            "devMode": ent["get-task-allow"] as? Bool ?? false,
-        ])
+        // No readable profile: estimate from when this copy was installed.
+        var stamps: [Date] = []
+        for p in [Bundle.main.bundlePath, Bundle.main.executablePath ?? "", Bundle.main.bundlePath + "/Info.plist"] where !p.isEmpty {
+            if let at = try? fm.attributesOfItem(atPath: p) {
+                if let d = at[.creationDate] as? Date { stamps.append(d) }
+                if let d = at[.modificationDate] as? Date { stamps.append(d) }
+            }
+        }
+        let sim = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != nil
+        if !sim, let installed = stamps.max() {
+            call.resolve([
+                "ok": true, "source": "estimate", "estimated": true,
+                "expires": installed.addingTimeInterval(7 * 86400).timeIntervalSince1970 * 1000,
+                "created": installed.timeIntervalSince1970 * 1000,
+                "free": true, "tried": tried,
+            ])
+            return
+        }
+        call.resolve(["ok": false, "tried": tried])
+    }
+
+    private static func profilePlist(_ data: Data) -> [String: Any]? {
+        guard let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) else { return nil }
+        return try? PropertyListSerialization.propertyList(from: data.subdata(in: start.lowerBound..<end.upperBound), options: [], format: nil) as? [String: Any]
     }
 
     /// Local reminders before the app expires (a day before, and 3 hours before).
