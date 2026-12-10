@@ -317,7 +317,7 @@ const DJ = (() => {
         },
       });
     }
-    if (typeof Personalize !== 'undefined') Personalize.addSection(() => { const holder = html('<div></div>'); settingsSection().then((n) => holder.replaceWith(n)); return holder; });
+    if (typeof Personalize !== 'undefined') Personalize.addSection(() => { const holder = html('<div></div>'); settingsSection().then((n) => holder.replaceWith(n)); return holder; }, 'dj');
     State.on('settings', (k) => { if (k === 'djOn' && App.current && App.current.view === 'home') App.render(true); if (k === 'djVoice' || k === 'djRate') applyVoice(); });
     applyVoice();
   }

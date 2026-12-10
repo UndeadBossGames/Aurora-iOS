@@ -65,6 +65,7 @@ const SpotDL = (() => {
             <button class="sdl-clear" hidden aria-label="Clear">${icon('close', 16)}</button>
           </div>
           <button class="sdl-paste">${icon('paste', 16)}<span>Paste from clipboard</span></button>
+          <button class="sdl-find">${icon('search', 16)}<span>Or search songs, albums and artists</span></button>
           <div class="sdl-preview" hidden></div>
           <div class="sdl-kinds">
             <button data-k="song"><span class="sdl-k-ic">${icon('music', 26)}</span><b>Song</b><small>Audio · .m4a</small></button>
@@ -123,6 +124,7 @@ const SpotDL = (() => {
       input.addEventListener('input', () => { if (MUSIC_SITES.test(input.value)) kind = 'song'; sync(); });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); start(); } });
       $e('.sdl-clear').onclick = () => { setLink(''); input.focus(); };
+      $e('.sdl-find').onclick = () => App.go('search');
       $e('.sdl-paste').onclick = async () => {
         SpotUI.haptic('light');
         try {

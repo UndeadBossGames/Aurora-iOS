@@ -311,7 +311,7 @@ const Connect = (() => {
   }
 
   function install() {
-    if (typeof Personalize !== 'undefined') Personalize.addSection(settingsSection);
+    if (typeof Personalize !== 'undefined') Personalize.addSection(settingsSection, 'connect');
     // Listening stats: stats.fm and Last.fm sections at the end
     const st = Views.spstats;
     if (st && !st.__cx) {

@@ -189,7 +189,7 @@ const SpotUI = (() => {
       { icon: 'note', round: true, label: 'Playlist', sub: 'Name it, then add your downloaded songs', action: () => SpotViews.createPlaylist() },
       { icon: 'identify', round: true, label: 'Identify a song', sub: "Hear something? Find out what it is and download it", action: () => App.go('identify') },
       { icon: 'together', round: true, label: 'Start a Jam', sub: 'Listen and add songs together, from anywhere', action: () => App.go('together') },
-      { icon: 'download', round: true, label: 'Download', sub: 'Save a song or video from a link', action: () => App.go('downloader') },
+      { icon: 'download', round: true, label: 'Download', sub: 'Paste a link, or search songs, albums and artists', action: () => App.go('downloader') },
       { icon: 'folderPlus', round: true, label: 'Add from Files', sub: 'Import music and videos from your iPhone', action: () => App.importFiles() },
     ], { cls: 'create', closeBtn: true });
   }
@@ -215,12 +215,21 @@ const SpotUI = (() => {
           <button class="sp-dr-me">${avatar(52)}<div><b>${esc(p.name)}</b><span>View profile</span></div></button>
           <button class="sp-dr-add"><span class="sp-dr-plus">${icon('plus', 20)}</span><div><b>Add profile</b><span>Add a profile for someone else</span></div></button>
         </div>
-        <button class="sp-dr-item" data-a="identify">${icon('identify', 24)}<span>Identify a song</span></button>
+        <div class="sp-dr-h">Your music</div>
         <button class="sp-dr-item" data-a="stats">${icon('stats', 24)}<span>Listening stats</span></button>
         <button class="sp-dr-item" data-a="recents">${icon('history', 24)}<span>Recents</span></button>
         <button class="sp-dr-item" data-a="updates">${icon('megaphone', 24)}<span>Your Updates</span>${upd ? '<i class="sp-dot"></i>' : ''}</button>
-        <button class="sp-dr-item" data-a="account">${icon('cloud', 24)}<span>Aurora Account</span>${typeof Account !== 'undefined' && Account.signedIn() ? '<em>Synced</em>' : ''}</button>
+        <div class="sp-dr-h">Get music</div>
+        <button class="sp-dr-item" data-a="downloader">${icon('download', 24)}<span>Download songs & videos</span></button>
+        <button class="sp-dr-item" data-a="identify">${icon('identify', 24)}<span>Identify a song</span></button>
+        <div class="sp-dr-h">Make it yours</div>
+        <button class="sp-dr-item" data-a="store">${icon('bag', 24)}<span>Store</span><em>Icons, themes</em></button>
         <button class="sp-dr-item" data-a="personalize">${icon('sparkle', 24)}<span>Personalize</span></button>
+        <button class="sp-dr-item" data-a="sound">${icon('volHigh', 24)}<span>Sound & Equalizer</span></button>
+        <button class="sp-dr-item" data-a="dj">${icon('mic', 24)}<span>AI DJ</span>${typeof DJ !== 'undefined' && State.settings().djOn ? '<em>On</em>' : ''}</button>
+        <button class="sp-dr-item" data-a="connect">${icon('link', 24)}<span>Connected apps</span><em>Last.fm, stats.fm</em></button>
+        <div class="sp-dr-h">Account</div>
+        <button class="sp-dr-item" data-a="account">${icon('cloud', 24)}<span>Aurora Account</span>${typeof Account !== 'undefined' && Account.signedIn() ? '<em>Synced</em>' : ''}</button>
         <button class="sp-dr-item sg-dr" data-a="signing" data-signing="drawer" hidden>${icon('clock', 24)}<span>App expires in</span><em data-signing-time="short"></em></button>
         <button class="sp-dr-item" data-a="settings">${icon('gear', 24)}<span>Settings and privacy</span></button>
         <div class="sp-dr-friends">
@@ -238,6 +247,7 @@ const SpotUI = (() => {
       identify: () => App.go('identify'), stats: () => App.go('spstats'), recents: () => App.go('sprecents'), updates: () => SpotViews.updates(),
       account: () => App.go('account'), settings: () => App.go('settings'), friends: () => App.go('friends'),
       addfriend: () => App.go('friends'), together: () => App.go('together'), signing: () => Signing.sheet(), personalize: () => App.go('personalize'),
+      downloader: () => App.go('downloader'), store: () => App.go('store'), sound: () => App.go('sound'), dj: () => App.go('djpage'), connect: () => App.go('connectpage'),
     })[b.dataset.a]()));
     $$('.sp-dr-friend[data-code]', d).forEach((b) => b.onclick = () => go(() => App.go('friendlib', b.dataset.code)));
     S.drawer = true;
@@ -260,7 +270,7 @@ const SpotUI = (() => {
   function tabOf(view) {
     if (['home', 'search', 'yourlib', 'store'].includes(view)) return view;
     if (['discover'].includes(view)) return 'search';
-    if (['collection', 'spstats', 'sprecents', 'ytm'].includes(view)) return lastTab;
+    if (['collection', 'spstats', 'sprecents', 'ytm', 'sound', 'djpage', 'connectpage', 'personalize'].includes(view)) return lastTab;
     return lastTab;
   }
   function renderTabs() {
@@ -302,6 +312,7 @@ const SpotUI = (() => {
     if (typeof Personalize !== 'undefined') Personalize.install();
     if (typeof StoreX !== 'undefined') StoreX.install();
     if (typeof YtmPages !== 'undefined') YtmPages.install();
+    if (typeof Sound !== 'undefined') Sound.install();
     if (typeof DJ !== 'undefined') DJ.install();
     if (typeof Connect !== 'undefined') Connect.install();
     if (typeof SpotJam !== 'undefined') SpotJam.install();

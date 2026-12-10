@@ -13,7 +13,7 @@ const Personalize = (() => {
   ];
   const NP_STYLES = [['color', 'Artwork colors', 'A color from the cover fades into the background'], ['blur', 'Blurred artwork', 'The cover, softly blurred behind everything'], ['plain', 'Plain', 'Just your background color']];
   const HOME_SHELVES = ['Jump back in', 'Recents', 'Your top mixes', 'Recommended Stations', 'Your playlists', 'Recently added', 'Your favorite artists', 'Your videos', 'Artists with videos'];
-  const sections = [];   // other modules add their own (DJ, connected apps)
+  const sections = {};   // other modules add their own pages (AI DJ, connected apps)
   let icons = null;
 
   const S = () => State.settings();
@@ -131,7 +131,12 @@ const Personalize = (() => {
 
       // DJ, connected apps...
       const more = $('.pz-more', el);
-      sections.forEach((f) => { try { const n = f(); if (n) more.appendChild(n); } catch (e) { console.warn(e); } });
+      [['sound', 'Sound & Equalizer', 'EQ presets, bass, balance and more', 'volHigh'], ['dj', 'AI DJ', 'A voice that introduces your songs', 'mic'], ['connect', 'Connected apps', 'Last.fm and stats.fm', 'link'], ['store', 'Store', 'Icons, themes, fonts and styles', 'bag']].forEach(([v, t, sub, ic]) => {
+        if (v !== 'store' && !(v === 'sound' ? Views.sound : sections[v])) return;
+        const b = html(`<button class="pz-entry"><span class="pz-entry-ic">${icon(ic, 22)}</span><span><b>${t}</b><small>${sub}</small></span>${icon('chevronRight', 18)}</button>`);
+        b.onclick = () => App.go(v === 'dj' ? 'djpage' : v === 'connect' ? 'connectpage' : v);
+        more.appendChild(b);
+      });
 
       $('.pz-reset', el).onclick = async () => {
         ['accent', 'appBg', 'npStyle', 'hiddenShelves'].forEach((k) => State.setSetting(k, undefined));
@@ -170,5 +175,10 @@ const Personalize = (() => {
     }
   }
 
-  return { install, apply, addSection: (f) => sections.push(f), view };
+  // a page of its own for something another module adds (AI DJ, connected apps)
+  const pageFor = (id, title, sub) => ({ live: false, render(root) {
+    root.appendChild(html(`<div class="sp-page-head"><h1>${title}</h1><span>${sub}</span></div>`));
+    const f = sections[id]; const n = f && f(); if (n) { const w = html('<div class="pz"></div>'); w.appendChild(n); root.appendChild(w); }
+  } });
+  return { install, apply, addSection: (f, id) => { sections[id] = f; if (typeof Views !== 'undefined') Views[id === 'dj' ? 'djpage' : 'connectpage'] = pageFor(id, id === 'dj' ? 'AI DJ' : 'Connected apps', id === 'dj' ? 'A voice that introduces your songs' : 'Last.fm and stats.fm'); }, view };
 })();
