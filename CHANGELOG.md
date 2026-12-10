@@ -1,3 +1,11 @@
+## 1.8.1
+
+- **Looks**: a new Store tab with 10 one-tap styles (Midnight Glass, Neon Arcade, Vinyl Room, Pastel Pop, Terminal, Paper Minimal, Sunset Drive, Concert Poster, Ocean Calm, Compact Pro) that set accent, background, fonts, covers and effects together.
+- **More Style options**: home card size, text size, progress bar style (thin, thick, gradient, rainbow), background styles (glow, gradient, moving aurora, dots), floating mini player, spinning vinyl and cover glow on Now Playing, accent outlines, cover shadows, hide Home chips.
+- Default look is untouched until you change something.
+- Aurora Wrapped card now sits under the Home header; the re-sign sheet tells you where its date came from.
+- Fixes: preamp works with the equalizer off; Wrapped wording when plays have no dates; searches are only remembered when you actually typed one.
+
 # Changelog
 
 Every version is a git tag. To get an older build, download its .ipa from Releases.
