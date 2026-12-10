@@ -458,6 +458,7 @@ const SpotViews = (() => {
       if (results.length) out.appendChild(html('<h2 class="sp-h2">In your library</h2>'));
       for (const r of results) out.appendChild(resultRow(r, ts, q));
       // songs from the internet, right here: tap one to download it
+      onlineSource = onlineSource || State.prefs().discoverSource || 'youtube';
       const online = html(`<section class="sp-online"><h2 class="sp-h2">Songs online <span class="sp-src-pick"><button data-s="youtube" class="${onlineSource === 'youtube' ? 'on' : ''}">YouTube</button><button data-s="soundcloud" class="${onlineSource === 'soundcloud' ? 'on' : ''}">SoundCloud</button></span></h2>${onlineSource === 'youtube' ? `<div class="sp-kinds">${[['songs', 'Songs & videos'], ['albums', 'Albums'], ['artists', 'Artists']].map(([k, l]) => `<button data-k="${k}" class="${ytKind === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}<div class="sp-online-list"><div class="sp-online-wait"><span class="fl-spin sm"></span> Searching ${onlineSource === 'youtube' ? 'YouTube' : 'SoundCloud'}…</div></div></section>`);
       $$('.sp-src-pick button', online).forEach((b) => b.onclick = () => { onlineSource = b.dataset.s; State.setPref('discoverSource', onlineSource); draw(); });
       $$('.sp-kinds button', online).forEach((b) => b.onclick = () => { ytKind = b.dataset.k; draw(); });
