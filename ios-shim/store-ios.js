@@ -5,7 +5,8 @@ const StoreX = (() => {
   const Cap = window.Capacitor || {};
   const plug = Cap.registerPlugin ? Cap.registerPlugin('AuroraAudio') : null;
   const S = () => State.settings();
-  const SX = () => Object.assign({ cover: 'rounded', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false }, S().sx || {});
+  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false };
+  const SX = () => Object.assign({}, SX_DEF, S().sx || {});
   const setSX = (k, v) => { State.setSetting('sx', { ...(S().sx || {}), [k]: v }); applySX(); };
 
   // ---- more themes ----
@@ -50,39 +51,87 @@ const StoreX = (() => {
     ['hoefler', 'Hoefler', '"Hoefler Text", serif'], ['trebuchet', 'Trebuchet', '"Trebuchet MS", sans-serif'], ['verdana', 'Verdana', 'Verdana, sans-serif'], ['snell', 'Snell Script', '"Snell Roundhand", cursive'],
   ];
   const COVER = { square: '0', rounded: '8px', soft: '16px', circle: '50%' };
+  const BARS = { thin: '2px', thick: '8px' };
   function applySX() {
     const x = SX();
-    const b = document.body;
     const f = FONTS.find((y) => y[0] === x.font) || FONTS[0];
-    const pad = { compact: 2, cozy: 6, roomy: 12 }[x.density] ?? 6;
-    const corner = { sharp: '0px', normal: '', soft: '18px' }[x.corners];
+    const pad = { compact: 2, roomy: 12 }[x.density];
+    const corner = { sharp: '0px', soft: '18px' }[x.corners];
+    const css = [];
+    if (x.font !== 'system') css.push(`body.spot, body.spot h1, body.spot h2, body.spot h3, body.spot b, body.spot button, body.spot input { font-family: ${f[2]} !important; }`);
+    if (x.weight === 'bold') css.push('body.spot b, body.spot h1, body.spot h2 { font-weight: 900 !important; }');
+    if (x.weight === 'light') css.push('body.spot b, body.spot h2 { font-weight: 500 !important; }');
+    if (x.cover !== 'default') css.push(`body.spot .sp-row-cover:not(.round), body.spot .sp-lcover:not(.round), body.spot .sp-card:not(.round) .sp-card-cover, body.spot .sp-sc-cover:not(.round), body.spot .sp-mini-cover, body.spot .sp-np-cover { border-radius: ${COVER[x.cover]} !important; }`);
+    if (pad !== undefined) css.push(`body.spot .sp-lrow, body.spot .sp-row { padding-top: ${pad}px !important; padding-bottom: ${pad}px !important; }`);
+    if (x.dividers) css.push('body.spot .sp-lrow, body.spot .sp-row { border-bottom: 1px solid rgba(255,255,255,.07); }');
+    if (x.tabbar === 'icons') css.push('body.spot .sp-tab span { display: none !important; }');
+    if (x.tabbar === 'glass') css.push('body.spot .sp-tabs { background: rgba(18,18,18,.55) !important; backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); }');
+    if (x.mini === 'glass') css.push('body.spot .sp-mini-in { background: rgba(40,40,40,.55) !important; backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }');
+    if (x.mini === 'accent') css.push('body.spot .sp-mini-in { background: color-mix(in srgb, var(--sp-green) 35%, #121212) !important; }');
+    if (x.mini === 'float') css.push('body.spot .sp-mini { margin: 0 10px 6px !important; } body.spot .sp-mini-in { border-radius: 16px !important; box-shadow: 0 8px 24px rgba(0,0,0,.5); }');
+    if (corner) css.push(`body.spot .sp-card-cover, body.spot .sp-sheet, body.spot .pz-bg, body.spot .st-card, body.spot .sp-mini-in { border-radius: ${corner} !important; }`);
+    if (x.bigCovers) css.push('body.spot .sp-card { width: 168px !important; } body.spot .sp-row-cover, body.spot .sp-lcover { width: 64px !important; height: 64px !important; }');
+    if (x.cards === 'small') css.push('body.spot .sp-card { width: 120px !important; } body.spot .sp-card.small { width: 96px !important; }');
+    if (x.cards === 'large') css.push('body.spot .sp-card { width: 190px !important; } body.spot .sp-card.small { width: 140px !important; } body.spot .sp-card.wide { width: 290px !important; }');
+    if (x.glowPlay) css.push('body.spot .sp-row.playing .sp-row-cover, body.spot .sp-mini-cover { box-shadow: 0 0 18px color-mix(in srgb, var(--sp-green) 70%, transparent); }');
+    if (x.shadow) css.push('body.spot .sp-card-cover, body.spot .sp-row-cover { box-shadow: 0 8px 20px rgba(0,0,0,.55); }');
+    if (x.outline) css.push('body.spot .sp-card-cover, body.spot .sp-row-cover, body.spot .sp-np-cover { outline: 2px solid color-mix(in srgb, var(--sp-green) 70%, transparent); outline-offset: -2px; }');
+    if (x.vinyl) css.push('body.spot .sp-np-cover { border-radius: 50% !important; width: min(78vw, 320px); height: min(78vw, 320px); margin: 0 auto; box-shadow: 0 0 0 10px #111, 0 0 0 11px rgba(255,255,255,.12), 0 20px 50px rgba(0,0,0,.6); } body.is-playing .sp-np-cover { animation: sxSpin 14s linear infinite; } @keyframes sxSpin { to { transform: rotate(360deg); } }');
+    if (x.npGlow) css.push('body.spot .sp-np-cover { box-shadow: 0 0 60px color-mix(in srgb, var(--sp-green) 55%, transparent), 0 20px 50px rgba(0,0,0,.5); }');
+    if (x.bar === 'thin') css.push('body.spot .sp-np-bar { height: 2px !important; }');
+    if (x.bar === 'thick') css.push('body.spot .sp-np-bar { height: 8px !important; border-radius: 4px; } body.spot .sp-np-fill { border-radius: 4px; }');
+    if (x.bar === 'gradient') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg, var(--sp-green), #fff) !important; }');
+    if (x.bar === 'rainbow') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg,#ff3b3b,#ffb23b,#f9ff3b,#3bff6b,#3bd8ff,#7b3bff,#ff3bd8) !important; }');
+    if (x.textSize !== '100') css.push(`body.spot .view { zoom: ${Number(x.textSize) / 100}; }`);
+    if (x.hideChips) css.push('body.spot .sp-home-top .sp-chips { display: none !important; }');
+    if (x.grain) css.push('body.spot::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'.9\' numOctaves=\'2\'/></filter><rect width=\'100%\' height=\'100%\' filter=\'url(%23n)\'/></svg>"); }');
+    if (x.aurora || x.bgStyle === 'aurora') css.push('body.spot { background-image: radial-gradient(60% 40% at 15% 0%, color-mix(in srgb, var(--sp-green) 22%, transparent), transparent 70%), radial-gradient(50% 35% at 90% 100%, color-mix(in srgb, var(--sp-green) 12%, transparent), transparent 70%) !important; background-attachment: fixed; animation: sxDrift 14s ease-in-out infinite alternate; } @keyframes sxDrift { to { background-position: 40px 30px, -30px -20px; } }');
+    if (x.bgStyle === 'glow') css.push('body.spot { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--sp-green) 22%, transparent), transparent 380px) !important; background-repeat: no-repeat; }');
+    if (x.bgStyle === 'gradient') css.push('body.spot { background-image: linear-gradient(160deg, color-mix(in srgb, var(--sp-green) 28%, var(--sp-bg, #121212)) 0%, var(--sp-bg, #121212) 55%, color-mix(in srgb, var(--sp-green) 10%, var(--sp-bg, #121212)) 100%) !important; background-attachment: fixed; }');
+    if (x.bgStyle === 'dots') css.push('body.spot { background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.5px) !important; background-size: 18px 18px; background-attachment: fixed; }');
+    if (x.tint) css.push('body.spot .sp-tabs { border-top: 2px solid color-mix(in srgb, var(--sp-green) 60%, transparent) !important; }');
     let el = document.getElementById('sx-css');
     if (!el) { el = document.createElement('style'); el.id = 'sx-css'; document.head.appendChild(el); }
-    el.textContent = `
-body.spot, body.spot h1, body.spot h2, body.spot h3, body.spot b, body.spot button, body.spot input { font-family: ${f[2]} !important; }
-${x.weight === 'bold' ? 'body.spot b, body.spot h1, body.spot h2 { font-weight: 900 !important; }' : x.weight === 'light' ? 'body.spot b, body.spot h2 { font-weight: 500 !important; }' : ''}
-body.spot .sp-row-cover, body.spot .sp-lcover:not(.round), body.spot .sp-card .sp-card-cover, body.spot .sp-sc-cover:not(.round), body.spot .sp-mini-cover { border-radius: ${COVER[x.cover]} !important; }
-body.spot .sp-lrow, body.spot .sp-row { padding-top: ${pad}px !important; padding-bottom: ${pad}px !important; }
-${x.dividers ? 'body.spot .sp-lrow, body.spot .sp-row { border-bottom: 1px solid rgba(255,255,255,.07); }' : ''}
-${x.tabbar === 'icons' ? 'body.spot .sp-tab span { display: none !important; } body.spot .sp-tabs { padding-top: 6px; }' : ''}
-${x.tabbar === 'glass' ? 'body.spot .sp-tabs { background: rgba(18,18,18,.55) !important; backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); }' : ''}
-${x.mini === 'glass' ? 'body.spot .sp-mini-in { background: rgba(40,40,40,.55) !important; backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }' : x.mini === 'accent' ? 'body.spot .sp-mini-in { background: color-mix(in srgb, var(--sp-green) 35%, #121212) !important; }' : ''}
-${x.mini === 'float' ? 'body.spot .sp-mini { margin: 0 10px 6px !important; } body.spot .sp-mini-in { border-radius: 16px !important; box-shadow: 0 8px 24px rgba(0,0,0,.5); }' : ''}
-${corner ? `body.spot .sp-card, body.spot .sp-sheet, body.spot .pz-bg, body.spot .st-card, body.spot .sp-mini-in { border-radius: ${corner} !important; }` : ''}
-${x.bigCovers ? 'body.spot .sp-card { width: 168px !important; } body.spot .sp-row-cover, body.spot .sp-lcover { width: 64px !important; height: 64px !important; }' : ''}
-${x.glowPlay ? 'body.spot .sp-row.playing .sp-row-cover, body.spot .sp-mini-cover { box-shadow: 0 0 18px color-mix(in srgb, var(--sp-green) 70%, transparent); }' : ''}
-${x.grain ? 'body.spot::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'.9\' numOctaves=\'2\'/></filter><rect width=\'100%\' height=\'100%\' filter=\'url(%23n)\'/></svg>"); }' : ''}
-${x.aurora ? `body.spot { background-image: radial-gradient(60% 40% at 15% 0%, color-mix(in srgb, var(--sp-green) 22%, transparent), transparent 70%), radial-gradient(50% 35% at 90% 100%, color-mix(in srgb, var(--sp-green) 12%, transparent), transparent 70%) !important; background-attachment: fixed; animation: sxDrift 14s ease-in-out infinite alternate; } @keyframes sxDrift { to { background-position: 40px 30px, -30px -20px; } }` : ''}
-${x.tint ? 'body.spot .sp-tabs { border-top: 2px solid color-mix(in srgb, var(--sp-green) 60%, transparent) !important; }' : ''}
-`;
+    el.textContent = css.join('\n');
   }
 
   // ---- the new tabs ----
-  const TABS = [['ix-icons', '📱 App icon'], ['ix-colors', '🎨 Colors'], ['ix-style', '✨ Style'], ['ix-type', 'Aa Fonts']];
+  const TABS = [['ix-looks', '🎭 Looks'], ['ix-icons', '📱 App icon'], ['ix-colors', '🎨 Colors'], ['ix-style', '✨ Style'], ['ix-type', 'Aa Fonts']];
   let icons = null;
   async function loadIcons() { if (icons) return icons; try { icons = await (await fetch('ios/icons/icons.json')).json(); } catch { icons = []; } return icons; }
 
   const sec = (title, sub) => { const s = html(`<section class="st-section"><div class="shelf-head"><h2 class="shelf-title">${esc(title)}</h2></div>${sub ? `<div class="shelf-subtitle">${esc(sub)}</div>` : ''}<div class="ix-body"></div></section>`); return { s, b: $('.ix-body', s) }; };
+
+  // ---- Looks: one tap changes accent, background and style together ----
+  const LOOKS = [
+    { name: 'Midnight Glass', desc: 'Deep navy, frosted bars, soft glow', accent: '#7aa2ff', bg: '#0b1020', sx: { tabbar: 'glass', mini: 'glass', bgStyle: 'glow', cover: 'soft', corners: 'soft', bar: 'thin' } },
+    { name: 'Neon Arcade', desc: 'Black, hot pink, rainbow progress', accent: '#ff4fd8', bg: '#05020a', sx: { bgStyle: 'aurora', bar: 'rainbow', glowPlay: true, npGlow: true, cover: 'rounded', font: 'futura' } },
+    { name: 'Vinyl Room', desc: 'Warm and analog with a spinning record', accent: '#f2c14e', bg: '#150e09', sx: { vinyl: true, font: 'georgia', grain: true, cover: 'circle', bgStyle: 'glow' } },
+    { name: 'Pastel Pop', desc: 'Soft, round and cheerful', accent: '#ff8fb8', bg: '#140d1c', sx: { cover: 'soft', corners: 'soft', font: 'rounded', mini: 'float', cards: 'large', bgStyle: 'gradient' } },
+    { name: 'Terminal', desc: 'Green on black, monospace', accent: '#22ff66', bg: '#000300', sx: { font: 'menlo', corners: 'sharp', cover: 'square', dividers: true, tabbar: 'icons', bar: 'thin' } },
+    { name: 'Paper Minimal', desc: 'Clean, quiet, no effects', accent: '#e8e8e8', bg: '#121212', sx: { font: 'avenir', cover: 'rounded', bar: 'thin', weight: 'light', density: 'roomy' } },
+    { name: 'Sunset Drive', desc: 'Orange and magenta evening', accent: '#ff7a45', bg: '#0f0710', sx: { bgStyle: 'gradient', npGlow: true, font: 'avenir', cover: 'rounded', mini: 'accent' } },
+    { name: 'Concert Poster', desc: 'Big type and heavy weight', accent: '#ffe600', bg: '#0a0a0a', sx: { weight: 'bold', font: 'copper', cover: 'square', outline: true, cards: 'large', tint: true } },
+    { name: 'Ocean Calm', desc: 'Cool teal with a gentle glow', accent: '#2de2c9', bg: '#061a1a', sx: { bgStyle: 'aurora', font: 'optima', cover: 'soft', mini: 'glass', tabbar: 'glass' } },
+    { name: 'Compact Pro', desc: 'Fit as much as possible', accent: '#1ed760', bg: '#000000', sx: { density: 'compact', cards: 'small', textSize: '90', cover: 'rounded', dividers: true } },
+  ];
+  function looksTab(body) {
+    const { s, b } = sec('Looks', 'A whole style in one tap: accent, background, fonts, covers and effects. Fine-tune after in Colors and Style.');
+    body.appendChild(s);
+    b.className = 'ix-looks';
+    LOOKS.forEach((L) => {
+      const el = html(`<button class="ix-look" style="--a:${L.accent};--b:${L.bg}"><span class="ix-look-prev"><i></i><i></i><i></i></span><b>${esc(L.name)}</b><small>${esc(L.desc)}</small></button>`);
+      el.onclick = () => {
+        SpotUI.haptic('medium');
+        State.setSetting('accent', L.accent); State.setSetting('appBg', L.bg);
+        State.setSetting('sx', { ...L.sx });
+        if (typeof Personalize !== 'undefined') Personalize.apply();
+        applySX();
+        UI.toast(`${L.name} applied`);
+      };
+      b.appendChild(el);
+    });
+  }
 
   async function iconsTab(body) {
     const { s, b } = sec('App icon', 'Change the icon on your Home Screen. iOS shows a short notice when it changes.');
@@ -153,16 +202,26 @@ ${x.tint ? 'body.spot .sp-tabs { border-top: 2px solid color-mix(in srgb, var(--
     });
   }
   function styleTab(body) {
-    choice(body, 'Cover shape', 'Album and song art everywhere', 'cover', [['square', 'Square'], ['rounded', 'Rounded'], ['soft', 'Extra round'], ['circle', 'Circle']]);
+    choice(body, 'Cover shape', 'Album and song art everywhere', 'cover', [['default', 'Default'], ['square', 'Square'], ['rounded', 'Rounded'], ['soft', 'Extra round'], ['circle', 'Circle']]);
+    choice(body, 'Home cards', 'Size of the cards on Home', 'cards', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
     choice(body, 'Density', 'How much fits on screen', 'density', [['compact', 'Compact'], ['cozy', 'Cozy'], ['roomy', 'Roomy']]);
+    choice(body, 'Text size', 'Everything inside pages', 'textSize', [['90', 'Small'], ['100', 'Default'], ['110', 'Large'], ['120', 'Larger']]);
     choice(body, 'Corners', 'Cards, sheets and the mini player', 'corners', [['sharp', 'Sharp'], ['normal', 'Normal'], ['soft', 'Soft']]);
+    choice(body, 'Background', 'Behind everything', 'bgStyle', [['solid', 'Solid'], ['glow', 'Top glow'], ['gradient', 'Gradient'], ['aurora', 'Moving aurora'], ['dots', 'Dots']]);
     choice(body, 'Tab bar', 'The bar at the bottom', 'tabbar', [['labels', 'Icons + names'], ['icons', 'Icons only'], ['glass', 'Frosted glass']]);
     choice(body, 'Mini player', 'The player above the tab bar', 'mini', [['solid', 'Solid'], ['glass', 'Frosted glass'], ['accent', 'Accent color'], ['float', 'Floating']]);
+    choice(body, 'Progress bar', 'In Now Playing', 'bar', [['thin', 'Thin'], ['default', 'Default'], ['thick', 'Thick'], ['gradient', 'Gradient'], ['rainbow', 'Rainbow']]);
     choice(body, 'Text weight', 'Titles and headings', 'weight', [['light', 'Light'], ['normal', 'Normal'], ['bold', 'Heavy']]);
-    toggles(body, 'Effects', [
-      ['aurora', 'Moving aurora background', 'A soft glow in your accent color that slowly drifts'], ['glowPlay', 'Glow on the playing song', 'The cover of what\'s playing gets an accent glow'],
-      ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'],
+    toggles(body, 'Now Playing', [
+      ['vinyl', 'Spinning vinyl', 'A round cover that spins while music plays'], ['npGlow', 'Cover glow', 'An accent-colored glow behind the cover'], ['outline', 'Accent outline on covers', 'A thin colored ring around art'],
     ]);
+    toggles(body, 'Effects', [
+      ['glowPlay', 'Glow on the playing song', 'The cover of what\'s playing gets an accent glow'], ['shadow', 'Cover shadows', 'Art floats above the page'],
+      ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'], ['hideChips', 'Hide Home filter chips', 'A cleaner top of Home'],
+    ]);
+    const r = html('<button class="pz-reset">Reset Style to default</button>');
+    r.onclick = () => { State.setSetting('sx', undefined); applySX(); UI.toast('Style reset'); App.render(true); };
+    body.appendChild(r);
   }
   function typeTab(body) {
     const { s, b } = sec('Fonts', `${FONTS.length} typefaces built into iPhone`);
@@ -198,11 +257,14 @@ ${x.tint ? 'body.spot .sp-tabs { border-top: 2px solid color-mix(in srgb, var(--
         if (mine) {
           $$('.chip', tabs).forEach((c) => c.classList.toggle('active', c.classList.contains('ix-tab') && c.textContent === (TABS.find((t) => t[0] === tab) || [])[1]));
           body.innerHTML = '';
-          ({ 'ix-icons': iconsTab, 'ix-colors': colorsTab, 'ix-style': styleTab, 'ix-type': typeTab })[tab](body);
+          ({ 'ix-looks': looksTab, 'ix-icons': iconsTab, 'ix-colors': colorsTab, 'ix-style': styleTab, 'ix-type': typeTab })[tab](body);
         } else if (!tab || tab === 'featured') {
           const ban = html(`<button class="ix-banner"><img src="ios/icons/${esc(S().appIcon || 'classic')}.png" alt="" /><span><b>Change your app icon</b><small>${(icons && icons.length) || 26} icons for your Home Screen</small></span>${icon('chevronRight', 18)}</button>`);
           ban.onclick = () => App.go('store', 'ix-icons');
           body.prepend(ban);
+          const lk = html(`<button class="ix-banner ix-banner2"><span class="ix-b-ic">🎭</span><span><b>Looks</b><small>10 one-tap styles for the whole app</small></span>${icon('chevronRight', 18)}</button>`);
+          lk.onclick = () => App.go('store', 'ix-looks');
+          ban.after(lk);
         }
         return out;
       },
