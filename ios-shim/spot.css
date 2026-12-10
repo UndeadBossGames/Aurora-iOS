@@ -859,3 +859,22 @@ body.spot .toggle:checked { background: var(--sp-green) !important; }
 .ix-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ix-custom span { background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red) !important; }
 .ix-icons { margin-top: 10px; }
+
+/* ---- Albums & artists from YouTube Music ---- */
+.sp-kinds { display: flex; gap: 8px; margin: 2px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.sp-kinds button { flex: none; border: 0; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; color: #fff; background: #2a2a2a; }
+.sp-kinds button.on { background: var(--sp-green); color: var(--sp-on-accent, #000); }
+.sp-orow2 > svg { color: var(--sp-sub); flex: none; }
+.ytm-head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 0 14px; }
+.ytm-art { width: 210px; height: 210px; border-radius: 6px; overflow: hidden; box-shadow: 0 14px 40px rgba(0,0,0,.55); background: #282828; }
+.ytm-art.round { border-radius: 50%; }
+.ytm-art img { width: 100%; height: 100%; object-fit: cover; }
+.ytm-head h1 { font-size: 24px; margin: 16px 0 2px; }
+.ytm-sub { color: var(--sp-sub); margin: 0; font-size: 14px; }
+.ytm-dl { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; border: 0; border-radius: 999px; padding: 11px 22px; font-weight: 700; background: var(--sp-green); color: var(--sp-on-accent, #000); }
+.ytm-n { width: 22px; text-align: center; color: var(--sp-sub); font-size: 14px; flex: none; }
+.ytm-shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px; scrollbar-width: none; }
+.ytm-al { flex: none; width: 128px; border: 0; background: none; color: #fff; text-align: left; padding: 0; }
+.ytm-al img { width: 128px; height: 128px; border-radius: 4px; object-fit: cover; background: #282828; }
+.ytm-al b { display: block; margin-top: 6px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytm-al small { color: var(--sp-sub); }

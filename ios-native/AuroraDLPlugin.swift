@@ -15,6 +15,7 @@ public class AuroraDLPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "search", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "browse", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "trim", returnType: CAPPluginReturnPromise),
@@ -73,6 +74,12 @@ public class AuroraDLPlugin: CAPPlugin, CAPBridgedPlugin {
         let q: [String: Any] = ["q": call.getString("q") ?? "", "source": call.getString("source") ?? "youtube", "limit": call.getInt("limit") ?? 18]
         let json = String(data: (try? JSONSerialization.data(withJSONObject: q)) ?? Data(), encoding: .utf8) ?? "{}"
         work.async { call.resolve(["json": AuroraPython.call("search", arg: json)]) }
+    }
+
+    @objc func browse(_ call: CAPPluginCall) {
+        let q: [String: Any] = ["id": call.getString("id") ?? ""]
+        let json = String(data: (try? JSONSerialization.data(withJSONObject: q)) ?? Data(), encoding: .utf8) ?? "{}"
+        work.async { call.resolve(["json": AuroraPython.call("browse", arg: json)]) }
     }
 
     @objc func update(_ call: CAPPluginCall) {

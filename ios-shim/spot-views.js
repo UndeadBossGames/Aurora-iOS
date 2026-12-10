@@ -458,8 +458,9 @@ const SpotViews = (() => {
       if (results.length) out.appendChild(html('<h2 class="sp-h2">In your library</h2>'));
       for (const r of results) out.appendChild(resultRow(r, ts, q));
       // songs from the internet, right here: tap one to download it
-      const online = html(`<section class="sp-online"><h2 class="sp-h2">Songs online <span class="sp-src-pick"><button data-s="youtube" class="${onlineSource === 'youtube' ? 'on' : ''}">YouTube</button><button data-s="soundcloud" class="${onlineSource === 'soundcloud' ? 'on' : ''}">SoundCloud</button></span></h2><div class="sp-online-list"><div class="sp-online-wait"><span class="fl-spin sm"></span> Searching ${onlineSource === 'youtube' ? 'YouTube' : 'SoundCloud'}…</div></div></section>`);
+      const online = html(`<section class="sp-online"><h2 class="sp-h2">Songs online <span class="sp-src-pick"><button data-s="youtube" class="${onlineSource === 'youtube' ? 'on' : ''}">YouTube</button><button data-s="soundcloud" class="${onlineSource === 'soundcloud' ? 'on' : ''}">SoundCloud</button></span></h2>${onlineSource === 'youtube' ? `<div class="sp-kinds">${[['songs', 'Songs & videos'], ['albums', 'Albums'], ['artists', 'Artists']].map(([k, l]) => `<button data-k="${k}" class="${ytKind === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}<div class="sp-online-list"><div class="sp-online-wait"><span class="fl-spin sm"></span> Searching ${onlineSource === 'youtube' ? 'YouTube' : 'SoundCloud'}…</div></div></section>`);
       $$('.sp-src-pick button', online).forEach((b) => b.onclick = () => { onlineSource = b.dataset.s; State.setPref('discoverSource', onlineSource); draw(); });
+      $$('.sp-kinds button', online).forEach((b) => b.onclick = () => { ytKind = b.dataset.k; draw(); });
       if (q.length >= 2) { out.appendChild(online); searchOnline(q, $('.sp-online-list', online)); }
       const web = html(`<div class="sp-lrow sp-web">${icon('search', 24)}<div class="sp-row-t"><b>See all results for "${esc(q)}"</b><span>Preview videos and download in Discover</span></div>${icon('chevronRight', 20)}</div>`);
       web.onclick = () => { addRecentSearch({ k: 'q', v: q }); searchMode = false; App.go('discover', q); };
@@ -469,29 +470,42 @@ const SpotViews = (() => {
   }
   // ---------- online song search (YouTube / SoundCloud) ----------
   let onlineSource = null;
+  let ytKind = 'songs';   // songs & videos | albums | artists (YouTube Music)
   const onlineCache = new Map();
   const dlByUrl = new Map(); // url -> downloader job
   let onlineSeq = 0;
   async function searchOnline(q, box) {
     onlineSource = onlineSource || State.prefs().discoverSource || 'youtube';
     const seq = ++onlineSeq;
-    const key = onlineSource + '|' + q.toLowerCase();
+    const kind = onlineSource === 'youtube' ? ytKind : 'songs';
+    const key = onlineSource + '|' + kind + '|' + q.toLowerCase();
     await new Promise((r) => setTimeout(r, onlineCache.has(key) ? 0 : 450)); // wait for typing to pause
     if (seq !== onlineSeq || !box.isConnected) return;
     let list = onlineCache.get(key);
     if (!list) {
-      try { list = typeof discoverSearch === 'function' ? await discoverSearch(q, onlineSource) : await native.dl.search(q, onlineSource, 10); onlineCache.set(key, list); }
+      try { list = kind !== 'songs' ? await native.dl.search(q, kind, 14) : typeof discoverSearch === 'function' ? await discoverSearch(q, onlineSource) : await native.dl.search(q, onlineSource, 10); onlineCache.set(key, list); }
       catch (e) { if (box.isConnected) box.innerHTML = `<div class="sp-noresults small"><span>${esc(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))}</span></div>`; return; }
     }
     if (seq !== onlineSeq || !box.isConnected) return;
     box.innerHTML = '';
     if (!list.length) { box.innerHTML = '<div class="sp-noresults small"><span>Nothing found online.</span></div>'; return; }
+    if (kind !== 'songs') { list.forEach((r) => box.appendChild(cardRow(r))); return; }
     // official songs first, then videos
     const songs = list.filter((r) => r.kind === 'song' || r.source === 'SoundCloud'), vids = list.filter((r) => !songs.includes(r));
     if (songs.length && vids.length) box.appendChild(html('<div class="sp-osec">Songs</div>'));
     songs.slice(0, 8).forEach((r) => box.appendChild(onlineRow(r)));
     if (songs.length && vids.length) box.appendChild(html('<div class="sp-osec">Videos</div>'));
     vids.slice(0, 10).forEach((r) => box.appendChild(onlineRow(r)));
+  }
+  // an album or an artist from YouTube Music: tap to open it
+  function cardRow(r) {
+    const el = html(`<div class="sp-lrow sp-orow2" data-id="${esc(r.id)}">
+      <div class="sp-row-cover sp-ocover square ${r.kind === 'artist' ? 'round' : ''}"><img src="${esc(r.thumbnail || genCover(r.id))}" loading="lazy" /></div>
+      <div class="sp-row-t"><b>${r.explicit ? '<i class="explicit">E</i>' : ''}${esc(r.title)}</b><span>${r.kind === 'artist' ? 'Artist' : 'Album'}${r.channel && r.kind !== 'artist' ? ' • ' + esc(r.channel) : ''}${r.year ? ' • ' + esc(r.year) : ''}</span></div>
+      ${icon('chevronRight', 20)}
+    </div>`);
+    el.onclick = () => { addRecentSearch({ k: 'q', v: searchQ.trim() }); window.__ytmCard = r; App.go('ytm', r.id); };
+    return el;
   }
   function onlineState(r) {
     const have = tracks().find((t) => t.url === r.url);
@@ -1123,5 +1137,6 @@ const SpotViews = (() => {
     Player.on('state', markPlaying);
   }
 
-  return { install, createPlaylist, addSongs, focusSearch, playRadio, albums, topArtists, artistCover, updates, collectionSheet, mixIds, related, row };
+  const downloadRow = (r) => { const el = onlineRow(r); return el; };
+  return { onlineRow: downloadRow, downloadOnline: (r, f) => downloadOnline(r, f, null), install, createPlaylist, addSongs, focusSearch, playRadio, albums, topArtists, artistCover, updates, collectionSheet, mixIds, related, row };
 })();

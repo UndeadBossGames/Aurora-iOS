@@ -260,7 +260,7 @@ const SpotUI = (() => {
   function tabOf(view) {
     if (['home', 'search', 'yourlib', 'store'].includes(view)) return view;
     if (['discover'].includes(view)) return 'search';
-    if (['collection', 'spstats', 'sprecents'].includes(view)) return lastTab;
+    if (['collection', 'spstats', 'sprecents', 'ytm'].includes(view)) return lastTab;
     return lastTab;
   }
   function renderTabs() {
@@ -301,6 +301,7 @@ const SpotUI = (() => {
     if (typeof Signing !== 'undefined') Signing.install();
     if (typeof Personalize !== 'undefined') Personalize.install();
     if (typeof StoreX !== 'undefined') StoreX.install();
+    if (typeof YtmPages !== 'undefined') YtmPages.install();
     if (typeof DJ !== 'undefined') DJ.install();
     if (typeof Connect !== 'undefined') Connect.install();
     if (typeof SpotJam !== 'undefined') SpotJam.install();

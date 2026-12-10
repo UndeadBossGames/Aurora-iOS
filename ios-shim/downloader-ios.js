@@ -148,6 +148,12 @@
       if (!res || res.ok === false) throw new Error((res && res.error) || 'Search failed');
       return res.results || [];
     },
+    async browse(id) {
+      if (!plugin || !plugin.browse) throw new Error('Not available in this build');
+      const res = parse(await plugin.browse({ id }));
+      if (!res || res.ok === false) throw new Error((res && res.error) || 'Couldn\'t open that page');
+      return res;
+    },
     async list() { return [...jobs.values()].map(pub); },
     // cut the silent ending off a song that's already in the library
     async trim(track) {

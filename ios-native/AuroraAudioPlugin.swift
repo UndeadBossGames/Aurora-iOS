@@ -28,6 +28,7 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seek", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setRate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSound", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setQueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "standDown", returnType: CAPPluginReturnPromise),
@@ -179,6 +180,14 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { self.seek(to: t, scrub: scrub); call.resolve() }
     }
 
+    /// Equalizer and other sound settings (see SoundFX).
+    @objc func setSound(_ call: CAPPluginCall) {
+        let gains = (call.getArray("gains") ?? []).map { Float(($0 as? NSNumber)?.doubleValue ?? 0) }
+        SoundFX.shared.set(on: call.getBool("on") ?? false, gains: gains, preampDb: Float(call.getDouble("preamp") ?? 0),
+                           mono: call.getBool("mono") ?? false, balance: Float(call.getDouble("balance") ?? 0), limiter: call.getBool("limiter") ?? false)
+        call.resolve(["ok": true])
+    }
+
     @objc func setRate(_ call: CAPPluginCall) {
         let r = Float(call.getDouble("rate") ?? 1)
         DispatchQueue.main.async {
@@ -236,6 +245,7 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
     private func makeItem(_ it: Item) -> AVPlayerItem {
         let pi = AVPlayerItem(url: it.url)
         pi.audioTimePitchAlgorithm = .timeDomain   // sped-up/slowed-down speech and music still sound natural
+        SoundFX.shared.attach(pi)                  // equalizer & sound settings
         return pi
     }
 
