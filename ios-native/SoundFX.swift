@@ -8,6 +8,7 @@ import MediaToolbox
 
 final class SoundConfig {
     let active: Bool
+    let eqOn: Bool
     let gains: [Float]      // dB per band
     let preamp: Float       // linear
     let mono: Bool
@@ -17,13 +18,14 @@ final class SoundConfig {
     let version: Int
     init(on: Bool, gains: [Float], preampDb: Float, mono: Bool, balance: Float, limiter: Bool, version: Int) {
         self.gains = on ? gains : [Float](repeating: 0, count: 10)
-        self.preamp = powf(10, (on ? preampDb : 0) / 20)
+        self.preamp = powf(10, preampDb / 20)
         self.mono = mono
         self.left = min(1, 1 - balance)
         self.right = min(1, 1 + balance)
         self.limiter = limiter
         self.version = version
-        let eq = on && (gains.contains { abs($0) > 0.05 } || abs(preampDb) > 0.05)
+        let eq = (on && gains.contains { abs($0) > 0.05 }) || abs(preampDb) > 0.05
+        eqOn = on && gains.contains { abs($0) > 0.05 }
         active = eq || mono || abs(balance) > 0.01 || limiter
     }
 }
@@ -128,7 +130,7 @@ private final class TapState {
         }
         guard !ptrs.isEmpty else { return }
         let nch = ptrs.count
-        let eq = c.gains.contains { abs($0) > 0.05 }
+        let eq = c.eqOn
         for i in 0..<frames {
             var s0: Float = 0, s1: Float = 0
             for ch in 0..<nch {
