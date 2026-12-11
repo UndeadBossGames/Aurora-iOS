@@ -1,3 +1,12 @@
+## 1.8.2
+
+- **Equalizer fixes for AirPods and every output**: the audio tap now attaches even when a file's tracks load late, supports 16-bit audio, and the Sound page shows a live status line (it says when your music is really being shaped). Videos get the same equalizer through Web Audio.
+- **Format filter**: show only **M4A**, **MP4**, **MP3** (or any other type) in Your Library and in the Sort sheet of every playlist.
+- **Fits your iPhone**: Aurora now detects your iPhone model, iOS version, notch or Dynamic Island, screen size and Low Power Mode, and adjusts. Older iPhones and Low Power Mode pause heavy effects; options your iOS can't do are hidden.
+- **Works on older iOS**: every color-mix() rule now has a fallback, so Now Playing and headers look right on iOS 14 to 16.1. Store colors no longer depend on it.
+- **Store**: 4 more Looks (OLED Black, Album Colors, Sakura, Retro Tape) and **My Looks** (save and restore your own). New Style options: cover filters, headings, chip shapes, play button shape, tab icon size, Now Playing background, text-only lists, motion (full/calm/off), haptics (on/light/off) and **Accent follows the album**.
+- Theme files exported from the iPhone also carry the phone style; the PC app ignores that part and still reads the colors.
+
 ## 1.8.1
 
 - **Looks**: a new Store tab with 10 one-tap styles (Midnight Glass, Neon Arcade, Vinyl Room, Pastel Pop, Terminal, Paper Minimal, Sunset Drive, Concert Poster, Ocean Calm, Compact Pro) that set accent, background, fonts, covers and effects together.
