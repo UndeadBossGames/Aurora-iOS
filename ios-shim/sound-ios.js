@@ -23,8 +23,57 @@ const Sound = (() => {
     clearTimeout(timer);
     timer = setTimeout(push, 25);
   }
+
+  // ---- videos play in the web player, so they get the same settings through the Web Audio API ----
+  const FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  const Web = { ctx: null, filters: [], pre: null, pan: null, comp: null, mono: null, failed: false };
+  const isVideoNow = () => { try { const t = Player.current; return !!(t && /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(String(t.path || ''))); } catch { return false; } };
+  const wantsFx = (c) => c.on && c.gains.some((g) => g) || !!c.preamp || c.mono || !!c.balance || c.limiter;
+  function ensureWeb() {
+    if (Web.ctx) return true;
+    if (Web.failed) return false;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const m = media();
+    if (!AC || !m) return false;
+    try {
+      const ctx = new AC();
+      const src = ctx.createMediaElementSource(m);
+      let last = src;
+      Web.filters = FREQS.map((f) => { const b = ctx.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = 1.41; b.gain.value = 0; last.connect(b); last = b; return b; });
+      Web.pre = ctx.createGain(); last.connect(Web.pre); last = Web.pre;
+      Web.mono = ctx.createGain(); last.connect(Web.mono); last = Web.mono;
+      if (ctx.createStereoPanner) { Web.pan = ctx.createStereoPanner(); last.connect(Web.pan); last = Web.pan; }
+      Web.comp = ctx.createDynamicsCompressor(); last.connect(Web.comp);
+      Web.comp.connect(ctx.destination);
+      Web.ctx = ctx;
+      return true;
+    } catch (e) { Web.failed = true; console.warn('Sound (web)', e); return false; }
+  }
+  function applyWeb() {
+    if (!Web.ctx) return;
+    const c = cfg();
+    Web.filters.forEach((f, i) => { f.gain.value = c.on ? (c.gains[i] || 0) : 0; });
+    Web.pre.gain.value = Math.pow(10, (c.preamp || 0) / 20);
+    if (Web.pan) Web.pan.pan.value = Math.max(-1, Math.min(1, c.balance || 0));
+    Web.mono.channelCountMode = c.mono ? 'explicit' : 'max';
+    Web.mono.channelCount = c.mono ? 1 : 2;
+    Web.comp.threshold.value = c.limiter ? -8 : 0;
+    Web.comp.ratio.value = c.limiter ? 12 : 1;
+    Web.comp.knee.value = c.limiter ? 6 : 0;
+  }
+  function webCheck() {
+    const m = media(); if (!m) return;
+    if (isVideoNow() && wantsFx(cfg())) { if (ensureWeb()) applyWeb(); }
+    if (Web.ctx && Web.ctx.state !== 'running') { try { Web.ctx.resume(); } catch {} }
+  }
+  function watchMedia() {
+    const m = media(); if (!m) return;
+    ['play', 'playing', 'loadeddata'].forEach((ev) => m.addEventListener(ev, webCheck));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) webCheck(); });
+  }
   function push() {
     const c = cfg();
+    webCheck(); applyWeb();
     if (plug && plug.setSound) plug.setSound({ on: c.on, gains: c.gains, preamp: c.preamp, mono: c.mono, balance: c.balance, limiter: c.limiter }).catch(() => {});
   }
   const matchPreset = (g) => Object.keys(PRESETS).find((k) => PRESETS[k].every((v, i) => v === g[i])) || 'Custom';
@@ -36,6 +85,7 @@ const Sound = (() => {
       const el = html(`<div class="snd">
         <div class="sp-page-head"><h1>Sound</h1><span>Equalizer and playback</span></div>
         <label class="pz-row snd-master"><span><b>Equalizer</b><small>Shape how your music sounds. Works in the background and with AirPods.</small></span><input type="checkbox" class="toggle" ${c.on ? 'checked' : ''} /></label>
+        <div class="snd-status"><i></i><span>Checking…</span></div>
         <div class="snd-eq">
           <div class="snd-curve"><svg viewBox="0 0 300 60" preserveAspectRatio="none"><path class="fill" d=""/><path class="line" d=""/></svg><i class="zero"></i></div>
           <div class="snd-cols"></div>
@@ -56,6 +106,26 @@ const Sound = (() => {
       const cols = $('.snd-cols', el), hz = $('.snd-hz', el), presets = $('.snd-presets', el);
       const dim = () => eq.classList.toggle('off', !cfg().on);
       dim();
+      const stEl = $('.snd-status', el); let lastFrames = -1;
+      const poll = async () => {
+        if (!el.isConnected) return;
+        let txt = '', cls = '';
+        try {
+          const st = plug && plug.soundStatus ? await plug.soundStatus() : null;
+          const c2 = cfg();
+          if (!st) { txt = 'Update Aurora to see live equalizer status.'; cls = 'warn'; }
+          else if (isVideoNow()) { txt = 'Videos play in the web player. The equalizer is applied there too.'; cls = Web.ctx && Web.ctx.state === 'running' ? 'ok' : ''; }
+          else if (!wantsFx(c2)) { txt = 'Equalizer is off or flat. Turn it on and move a band.'; }
+          else if (st.frames > lastFrames && lastFrames >= 0) { txt = 'Live: your music is being shaped' + (st.format ? ' (' + st.format + ')' : '') + '.'; cls = 'ok'; }
+          else if (st.attached > 0) { txt = 'Ready. Play a song and it will be shaped as it plays.'; }
+          else if (st.failed > 0) { txt = 'Could not hook into this song\'s audio. Try another song.'; cls = 'warn'; }
+          else { txt = 'Play a song to start the equalizer.'; }
+          lastFrames = st ? st.frames : -1;
+        } catch { txt = 'Equalizer status unavailable.'; }
+        stEl.className = 'snd-status ' + cls; $('span', stEl).textContent = txt;
+        setTimeout(poll, 1200);
+      };
+      poll();
       $('.snd-master input', el).onchange = (e) => { SpotUI.haptic('select'); save({ on: e.target.checked }); dim(); };
 
       const curve = () => {
@@ -121,6 +191,7 @@ const Sound = (() => {
 
   function install() {
     Views.sound = view;
+    watchMedia();
     push();
     // Settings gets an entry too
     const set = Views.settings;
