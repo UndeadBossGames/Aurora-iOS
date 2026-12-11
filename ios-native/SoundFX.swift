@@ -150,6 +150,7 @@ private final class TapState {
     }
 
     @inline(__always) private func shape(_ v: Float, _ limiter: Bool) -> Float {
+        if v.isNaN { return 0 }
         if limiter {
             let a = abs(v)
             if a > 0.8 { return (v < 0 ? -1 : 1) * (0.8 + 0.2 * tanhf((a - 0.8) / 0.2)) }
