@@ -149,6 +149,17 @@ const SpotViews = (() => {
   const isVid = (t) => t.kind === 'video';
   // the file type, e.g. MP4 (video) or M4A / MP3 (song)
   const extOf = (t) => (String(t.path || '').match(/\.([a-z0-9]{2,4})$/i) || [, isVid(t) ? 'mp4' : 'm4a'])[1].toLowerCase();
+  // format filter (M4A / MP4 / MP3 ...): one saved choice used by the library and every playlist
+  const fmtPref = () => (State.prefs().spFmt || 'all');
+  const fmtOK = (t) => { const f = fmtPref(); return f === 'all' || extOf(t) === f; };
+  const fmtItems = (after) => {
+    const cnt = {};
+    tracks().forEach((t) => { const e = extOf(t); cnt[e] = (cnt[e] || 0) + 1; });
+    ['m4a', 'mp4', 'mp3'].forEach((e) => { cnt[e] = cnt[e] || 0; });
+    const cur = fmtPref();
+    return [['all', 'All formats', tracks().length], ...Object.keys(cnt).sort((a, b) => (['m4a', 'mp4', 'mp3'].indexOf(a) + 1 || 9) - (['m4a', 'mp4', 'mp3'].indexOf(b) + 1 || 9) || a.localeCompare(b)).map((e) => [e, e.toUpperCase() + ' only', cnt[e]])]
+      .map(([k, l, n]) => ({ icon: k === 'mp4' ? 'video' : 'note', label: l, sub: `${n} file${n === 1 ? '' : 's'}`, on: cur === k, action: () => { State.setPref('spFmt', k); after(); } }));
+  };
   const typeTag = (t) => `<em class="sp-tag ${isVid(t) ? 'vid' : 'aud'}">${esc(extOf(t).toUpperCase())}</em>`;
 
   // swipe a song to the right to add it to the queue
@@ -618,7 +629,7 @@ const SpotViews = (() => {
       root.appendChild(chips);
       const filt = html(`<div class="sp-lfind" hidden><div class="sp-sinput">${icon('search', 18)}<input type="search" placeholder="Find in Your Library" /></div></div>`);
       root.appendChild(filt);
-      const bar = html(`<div class="sp-lbar"><button class="sp-lsort">${icon('sortArrows', 18)}<span></span></button><button class="sp-icon-btn sp-lview"></button></div>`);
+      const bar = html(`<div class="sp-lbar"><button class="sp-lsort">${icon('sortArrows', 18)}<span></span></button><button class="sp-lfmt">${icon('note', 16)}<span></span></button><button class="sp-icon-btn sp-lview"></button></div>`);
       root.appendChild(bar);
       const list = html('<div class="sp-llist"></div>');
       root.appendChild(list);
@@ -642,8 +653,11 @@ const SpotViews = (() => {
           chips.appendChild(c);
         }
         $('.sp-lsort span', bar).textContent = SORTS[sort];
+        $('.sp-lfmt span', bar).textContent = fmtPref() === 'all' ? 'All formats' : fmtPref().toUpperCase();
+        $('.sp-lfmt', bar).classList.toggle('on', fmtPref() !== 'all');
         $('.sp-lview', bar).innerHTML = icon(grid ? 'listLines' : 'grid', 20);
         if (filter === 'songs' || filter === 'video') return drawFiles(filter === 'video');
+        if (fmtPref() !== 'all' && (!filter || filter === 'download')) return drawFiles(null);
         let es = entries();
         if (filter === 'download') es = es.filter((e) => e.key === 'downloads' || e.key === 'local' || e.key.startsWith('pl:') || e.kind === 'album');
         else if (filter === 'video') es = es.filter((e) => e.key === 'videos' || (e.kind === 'artist' && byArtist(e.name).some(isVid)));
@@ -675,23 +689,25 @@ const SpotViews = (() => {
       const drawFiles = (videos) => {
         list.className = 'sp-llist';
         list.innerHTML = '';
-        let ts = tracks().filter((t) => isVid(t) === videos);
+        let ts = tracks().filter((t) => (videos === null || isVid(t) === videos) && fmtOK(t));
+        const noun = videos === null ? 'file' : videos ? 'video' : 'song';
         if (q) ts = ts.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q));
         const by = { recents: (a, b) => (State.lastPlayed('track', b.id) - State.lastPlayed('track', a.id)) || b.addedAt - a.addedAt, added: (a, b) => b.addedAt - a.addedAt, alpha: (a, b) => a.title.localeCompare(b.title), creator: (a, b) => a.artist.localeCompare(b.artist) }[sort];
         ts.sort(by);
         const exts = {};
         ts.forEach((t) => { const e = extOf(t).toUpperCase(); exts[e] = (exts[e] || 0) + 1; });
-        const head = html(`<div class="sp-files-head"><div><b>${plural(ts.length, videos ? 'video' : 'song')}</b><span>${Object.entries(exts).map(([e, n]) => `${n} ${e}`).join(' • ') || (videos ? 'MP4 files' : 'MP3 / M4A files')}</span></div><button class="sp-bigplay sm">${icon('play', 22)}</button></div>`);
-        $('.sp-bigplay', head).onclick = () => playIds({ key: videos ? 'videos' : 'songs', name: videos ? 'Videos' : 'Songs' }, ts.map((t) => t.id), Player.P.shuffle ? -1 : 0);
+        const head = html(`<div class="sp-files-head"><div><b>${plural(ts.length, noun)}</b><span>${Object.entries(exts).map(([e, n]) => `${n} ${e}`).join(' • ') || (videos ? 'MP4 files' : 'MP3 / M4A files')}${fmtPref() !== 'all' ? ' • filtered' : ''}</span></div><button class="sp-bigplay sm">${icon('play', 22)}</button></div>`);
+        $('.sp-bigplay', head).onclick = () => playIds({ key: videos === null ? 'files' : videos ? 'videos' : 'songs', name: videos === null ? fmtPref().toUpperCase() + ' files' : videos ? 'Videos' : 'Songs' }, ts.map((t) => t.id), Player.P.shuffle ? -1 : 0);
         list.appendChild(head);
-        if (!ts.length) { list.appendChild(html(`<div class="sp-noresults"><b>No ${videos ? 'videos' : 'songs'} yet</b><span>${videos ? 'Download something as a video (.mp4).' : 'Download something as a song (.m4a / .mp3).'}</span></div>`)); return; }
+        if (!ts.length) { list.appendChild(html(`<div class="sp-noresults"><b>No ${noun}s ${fmtPref() !== 'all' ? 'in this format' : 'yet'}</b><span>${fmtPref() !== 'all' ? 'Pick All formats to see everything.' : videos ? 'Download something as a video (.mp4).' : 'Download something as a song (.m4a / .mp3).'}</span></div>`)); return; }
         const ids = ts.map((t) => t.id);
-        ts.slice(0, 400).forEach((t, i) => list.appendChild(row(t, { play: () => playIds({ key: videos ? 'videos' : 'songs', name: videos ? 'Videos' : 'Songs' }, ids, i) })));
+        ts.slice(0, 400).forEach((t, i) => list.appendChild(row(t, { play: () => playIds({ key: videos === null ? 'files' : videos ? 'videos' : 'songs', name: videos === null ? fmtPref().toUpperCase() + ' files' : videos ? 'Videos' : 'Songs' }, ids, i) })));
       };
       $('.sp-lsearch', root).onclick = () => { filt.hidden = !filt.hidden; if (!filt.hidden) $('input', filt).focus(); else { q = ''; $('input', filt).value = ''; draw(); } };
       $('input', filt).addEventListener('input', (e) => { q = e.target.value.toLowerCase(); draw(); });
       $('.sp-ladd', root).onclick = () => SpotUI.createSheet();
       $('.sp-lsort', bar).onclick = () => SpotUI.sheet(Object.entries(SORTS).map(([k, l]) => ({ icon: 'sortArrows', label: l, on: k === sort, action: () => { sort = k; State.setPref('spLibSort', k); draw(); } })), { title: 'Sort by' });
+      $('.sp-lfmt', bar).onclick = () => SpotUI.sheet(fmtItems(draw), { title: 'Show file type' });
       $('.sp-lview', bar).onclick = () => { grid = !grid; State.setPref('spLibView', grid ? 'grid' : 'list'); draw(); };
       draw();
       // redraw only when the list would actually change (redrawing everything made it blink)
@@ -820,7 +836,7 @@ const SpotViews = (() => {
         const s = sortKey();
         const f = { title: (a, b) => a.track.title.localeCompare(b.track.title), artist: (a, b) => a.track.artist.localeCompare(b.track.artist), album: (a, b) => (a.track.album || '').localeCompare(b.track.album || ''), added: (a, b) => b.addedAt - a.addedAt }[s];
         if (f) it.sort(f);
-        return it.filter((i) => !q || `${i.track.title} ${i.track.artist}`.toLowerCase().includes(q));
+        return it.filter((i) => fmtOK(i.track) && (!q || `${i.track.title} ${i.track.artist}`.toLowerCase().includes(q)));
       };
       const draw = () => {
         list.innerHTML = '';
@@ -857,7 +873,7 @@ const SpotViews = (() => {
       };
       draw();
       $('.sp-coll-find input', head).addEventListener('input', (e) => { q = e.target.value.toLowerCase(); draw(); });
-      $('.sp-sortbtn', head).onclick = () => SpotUI.sheet(Object.entries(SORTS).map(([k, l]) => ({ icon: 'sortArrows', label: l, on: sortKey() === k, action: () => { State.setPref('sorts', { ...(State.prefs().sorts || {}), [key]: k }); draw(); } })), { title: 'Sort by' });
+      $('.sp-sortbtn', head).onclick = () => SpotUI.sheet([...Object.entries(SORTS).map(([k, l]) => ({ icon: 'sortArrows', label: l, on: sortKey() === k, action: () => { State.setPref('sorts', { ...(State.prefs().sorts || {}), [key]: k }); draw(); } })), ...fmtItems(draw)], { title: 'Sort & filter' });
       $('.sp-bigplay', head).onclick = () => { if (Player.isCurrentContext(key)) Player.toggle(); else playIds(ctx, sorted().map((i) => i.track.id), Player.P.shuffle ? -1 : 0); };
       $('.sp-ca-shuf', head).onclick = (e) => { Player.toggleShuffle(); e.currentTarget.classList.toggle('on', Player.P.shuffle); SpotUI.haptic('select'); };
       $('.sp-ca-share', head).onclick = () => SpotUI.share({ title: c.name, artist: c.owner });
