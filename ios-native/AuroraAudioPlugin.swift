@@ -30,6 +30,7 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setRate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSound", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "soundStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deviceInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setQueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "standDown", returnType: CAPPluginReturnPromise),
@@ -187,6 +188,28 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         SoundFX.shared.set(on: call.getBool("on") ?? false, gains: gains, preampDb: Float(call.getDouble("preamp") ?? 0),
                            mono: call.getBool("mono") ?? false, balance: Float(call.getDouble("balance") ?? 0), limiter: call.getBool("limiter") ?? false)
         call.resolve(["ok": true])
+    }
+
+    /// Which iPhone and iOS this is, so the app can fit itself to it.
+    @objc func deviceInfo(_ call: CAPPluginCall) {
+        var sys = utsname()
+        uname(&sys)
+        let machine = withUnsafePointer(to: &sys.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
+        let env = ProcessInfo.processInfo.environment
+        let sim = env["SIMULATOR_MODEL_IDENTIFIER"]
+        DispatchQueue.main.async {
+            let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }.first?.safeAreaInsets.top ?? 0
+            call.resolve([
+                "model": sim ?? machine,
+                "simulator": sim != nil,
+                "system": UIDevice.current.systemVersion,
+                "idiom": UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone",
+                "memoryGB": Int((Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824).rounded()),
+                "cores": ProcessInfo.processInfo.activeProcessorCount,
+                "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
+                "safeTop": Double(top),
+            ])
+        }
     }
 
     @objc func soundStatus(_ call: CAPPluginCall) {

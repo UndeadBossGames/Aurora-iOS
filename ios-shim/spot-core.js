@@ -310,6 +310,7 @@ const SpotUI = (() => {
     SpotViews.install();
     if (typeof SpotDL !== 'undefined') SpotDL.install();
     if (typeof Signing !== 'undefined') Signing.install();
+    if (typeof Device !== 'undefined') Device.install();
     if (typeof Personalize !== 'undefined') Personalize.install();
     if (typeof StoreX !== 'undefined') StoreX.install();
     if (typeof YtmPages !== 'undefined') YtmPages.install();
