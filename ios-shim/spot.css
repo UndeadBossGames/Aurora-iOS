@@ -1019,3 +1019,16 @@ body.spot .st-hero-text h1 { font-size: 26px !important; margin: 4px 0 10px !imp
 .sp-lbar .sp-lsort { margin-right: 14px; }
 .sp-lfmt { display: flex; align-items: center; gap: 6px; margin-right: auto; border: 0; border-radius: 999px; background: #262626; color: #fff; font-size: 12.5px; font-weight: 600; padding: 5px 11px; }
 .sp-lfmt.on { background: var(--sp-green); color: #000; }
+.ix-look-w { position: relative; display: flex; } .ix-look-w .ix-look { flex: 1; width: 100%; }
+.ix-look-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; padding: 0; }
+.ix-look-add { align-items: center; justify-content: center; min-height: 130px; border: 1px dashed #666 !important; background: transparent !important; }
+.ix-dev { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 8px; padding: 12px; border-radius: 14px; background: #1f1f1f; }
+.ix-dev-ic { flex: none; width: 40px; height: 40px; border-radius: 10px; background: #2c2c2c; display: grid; place-items: center; color: var(--sp-green); }
+.ix-dev-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .ix-dev-t b { font-size: 14px; } .ix-dev-t small { color: var(--sp-sub); font-size: 12px; line-height: 1.35; }
+.ix-dev-warn { color: #f5a623 !important; }
+/* phone-class adjustments */
+.dev-small .sp-card { width: 132px; } .dev-small .sp-h2 { font-size: 20px; }
+.dev-big .sp-card { width: 160px; }
+.dev-ipad .sp-card { width: 190px; }
+.perf-low .sp-np-bg, .dev-lowpower .sp-np-bg { transition: none; }
+@media (prefers-reduced-motion: reduce) { body.spot *, body.spot *::before, body.spot *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }

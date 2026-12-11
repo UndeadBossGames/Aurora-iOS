@@ -5,7 +5,7 @@ const StoreX = (() => {
   const Cap = window.Capacitor || {};
   const plug = Cap.registerPlugin ? Cap.registerPlugin('AuroraAudio') : null;
   const S = () => State.settings();
-  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false };
+  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', heads: 'normal', chips: 'pill', playBtn: 'round', tabSize: 'normal', npBg: 'album', imgFx: 'none', motion: 'full', haptics: 'on', adapt: true, dynAccent: false, hideRowArt: false, dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false };
   const SX = () => Object.assign({}, SX_DEF, S().sx || {});
   const setSX = (k, v) => { State.setSetting('sx', { ...(S().sx || {}), [k]: v }); applySX(); };
 
@@ -31,6 +31,23 @@ const StoreX = (() => {
       if (Store.THEMES.some((t) => t.id === id)) return;
       Store.THEMES.push({ id, name, tag: 'New', desc, accent, accent2, bg, base: mix(bg, '#ffffff', .05), elev: mix(bg, '#ffffff', .09), high: mix(bg, '#ffffff', .15), sub: mix('#9a9a9a', accent, .25), glow1: rgba(accent, .16), glow2: rgba(accent2, .10) });
     });
+    // a theme file made here also carries the phone style; the PC app ignores that part and reads the colors
+    const ex = Store.exportTheme;
+    Store.exportTheme = () => {
+      const sx = S().sx;
+      if (!sx || !Object.keys(sx).length) return ex();
+      const sel = Store.sel(), t = Store.allThemes().find((x) => x.id === sel.theme) || Store.THEMES[0];
+      const data = { aurora_theme: 1, ...t, id: undefined, font: sel.font, player: sel.player, effects: sel.effects, aurora_ios_style: { ...sx } };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = `${String(t.name).replace(/[^\w -]/g, '')}.aurora-theme.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    const im = Store.importTheme;
+    Store.importTheme = (file) => file.text().then((txt) => {
+      let st = null; try { st = JSON.parse(txt).aurora_ios_style; } catch {}
+      return im(new File([txt], file.name || 'theme.json', { type: 'application/json' })).then((t) => { if (st && typeof st === 'object') { State.setSetting('sx', Object.fromEntries(Object.entries(st).filter(([k]) => k in SX_DEF))); applySX(); } return t; });
+    });
     // picking a theme also recolors the phone UI (accent + background)
     const bridge = () => {
       const s = Store.sel(), t = Store.allThemes().find((x) => x.id === s.theme);
@@ -52,47 +69,119 @@ const StoreX = (() => {
   ];
   const COVER = { square: '0', rounded: '8px', soft: '16px', circle: '50%' };
   const BARS = { thin: '2px', thick: '8px' };
+  // colours worked out here (not with CSS color-mix) so every iOS version shows them
+  const toRGB = (str) => {
+    str = String(str || '').trim();
+    let m = str.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (m) { let h = m[1]; if (h.length === 3) h = [...h].map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    m = str.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+    return m ? [+m[1], +m[2], +m[3]] : [30, 215, 96];
+  };
+  const toHex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const accentRGB = () => {
+    const live = document.body.style.getPropertyValue('--sp-green').trim();
+    const st = S().accent;
+    return toRGB(live || (/^#|^rgb/.test(String(st || '')) ? st : getComputedStyle(document.body).getPropertyValue('--sp-green')));
+  };
+  const bgHex = () => toHex(toRGB(/^#|^rgb/.test(String(S().appBg || '')) ? S().appBg : '#121212'));
+  const AL = (n) => { const [r, g, b] = accentRGB(); return `rgba(${r},${g},${b},${n / 100})`; };
+  const AM = (n, base) => { const a = accentRGB(), b = toRGB(base); return toHex(a.map((v, i) => b[i] + (v - b[i]) * n / 100)); };
+  const dev = () => (typeof Device !== 'undefined' ? Device : null);
+  const canDo = () => (dev() ? dev().can() : { glass: true, zoom: true, motion: true, altIcons: true });
+  // what this iPhone can't do well is switched off (unless "Auto-adjust" is off)
+  const effective = (x) => {
+    const d = dev(), c = canDo(), y = { ...x };
+    if (!c.glass) { if (y.tabbar === 'glass') y.tabbar = 'labels'; if (y.mini === 'glass') y.mini = 'solid'; }
+    if (!c.zoom) y.textSize = '100';
+    if (x.adapt && d) {
+      const light = d.info.tier === 'low' || d.info.lowPower;
+      if (light) {
+        if (y.motion === 'full') y.motion = 'calm';
+        y.grain = false; if (y.bgStyle === 'aurora') y.bgStyle = 'glow'; y.aurora = false;
+        if (y.tabbar === 'glass') y.tabbar = 'labels'; if (y.mini === 'glass') y.mini = 'solid';
+      }
+    }
+    return y;
+  };
   function applySX() {
-    const x = SX();
+    const x = effective(SX());
+    const BG = bgHex();
     const f = FONTS.find((y) => y[0] === x.font) || FONTS[0];
     const pad = { compact: 2, roomy: 12 }[x.density];
     const corner = { sharp: '0px', soft: '18px' }[x.corners];
+    const fx = { vivid: 'saturate(1.45) contrast(1.05)', mono: 'grayscale(1)', warm: 'sepia(.35) saturate(1.2)', cool: 'hue-rotate(-14deg) saturate(1.1)', fade: 'saturate(.7) brightness(1.06)' }[x.imgFx];
     const css = [];
     if (x.font !== 'system') css.push(`body.spot, body.spot h1, body.spot h2, body.spot h3, body.spot b, body.spot button, body.spot input { font-family: ${f[2]} !important; }`);
     if (x.weight === 'bold') css.push('body.spot b, body.spot h1, body.spot h2 { font-weight: 900 !important; }');
     if (x.weight === 'light') css.push('body.spot b, body.spot h2 { font-weight: 500 !important; }');
     if (x.cover !== 'default') css.push(`body.spot .sp-row-cover:not(.round), body.spot .sp-lcover:not(.round), body.spot .sp-card:not(.round) .sp-card-cover, body.spot .sp-sc-cover:not(.round), body.spot .sp-mini-cover, body.spot .sp-np-cover { border-radius: ${COVER[x.cover]} !important; }`);
+    if (fx) css.push(`body.spot .sp-card-cover, body.spot .sp-row-cover, body.spot .sp-lcover, body.spot .sp-lg-cover, body.spot .sp-np-cover, body.spot .sp-coll-cover, body.spot .sp-sc-cover { filter: ${fx}; }`);
     if (pad !== undefined) css.push(`body.spot .sp-lrow, body.spot .sp-row { padding-top: ${pad}px !important; padding-bottom: ${pad}px !important; }`);
+    if (x.hideRowArt) css.push('body.spot .sp-row .sp-row-cover { display: none !important; }');
     if (x.dividers) css.push('body.spot .sp-lrow, body.spot .sp-row { border-bottom: 1px solid rgba(255,255,255,.07); }');
     if (x.tabbar === 'icons') css.push('body.spot .sp-tab span { display: none !important; }');
-    if (x.tabbar === 'glass') css.push('body.spot .sp-tabs { background: rgba(18,18,18,.55) !important; backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); }');
-    if (x.mini === 'glass') css.push('body.spot .sp-mini-in { background: rgba(40,40,40,.55) !important; backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }');
-    if (x.mini === 'accent') css.push('body.spot .sp-mini-in { background: color-mix(in srgb, var(--sp-green) 35%, #121212) !important; }');
+    if (x.tabbar === 'glass') css.push('body.spot .sp-tabs { background: rgba(18,18,18,.55) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }');
+    if (x.tabSize === 'small') css.push('body.spot .sp-tab svg { width: 20px !important; height: 20px !important; }');
+    if (x.tabSize === 'large') css.push('body.spot .sp-tab svg { width: 30px !important; height: 30px !important; } body.spot .sp-tab { font-size: 11px !important; }');
+    if (x.mini === 'glass') css.push('body.spot .sp-mini-in { background: rgba(40,40,40,.55) !important; -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }');
+    if (x.mini === 'accent') css.push(`body.spot .sp-mini-in { background: ${AM(35, '#121212')} !important; }`);
     if (x.mini === 'float') css.push('body.spot .sp-mini { margin: 0 10px 6px !important; } body.spot .sp-mini-in { border-radius: 16px !important; box-shadow: 0 8px 24px rgba(0,0,0,.5); }');
-    if (corner) css.push(`body.spot .sp-card-cover, body.spot .sp-sheet, body.spot .pz-bg, body.spot .st-card, body.spot .sp-mini-in { border-radius: ${corner} !important; }`);
+    if (corner) css.push(`body.spot .sp-card-cover, body.spot .sp-sheet-card, body.spot .st-card, body.spot .sp-mini-in { border-radius: ${corner} !important; }`);
+    if (x.chips === 'square') css.push('body.spot .sp-chip, body.spot .chip { border-radius: 6px !important; }');
+    if (x.chips === 'outline') css.push('body.spot .sp-chip:not(.on), body.spot .chip:not(.active) { background: transparent !important; box-shadow: inset 0 0 0 1px #666; }');
+    if (x.heads === 'caps') css.push('body.spot .sp-h2 { text-transform: uppercase; font-size: 14px !important; letter-spacing: .12em !important; color: #b3b3b3; }');
+    if (x.heads === 'accent') css.push('body.spot .sp-h2 { color: var(--sp-green); }');
+    if (x.heads === 'underline') css.push('body.spot .sp-h2 { display: inline-block; padding-bottom: 3px; border-bottom: 3px solid var(--sp-green); }');
+    if (x.playBtn === 'rounded') css.push('body.spot .sp-bigplay { border-radius: 18px !important; }');
+    if (x.playBtn === 'square') css.push('body.spot .sp-bigplay { border-radius: 6px !important; }');
+    if (x.playBtn === 'pill') css.push('body.spot .sp-bigplay:not(.sm) { width: 88px !important; border-radius: 28px !important; }');
     if (x.bigCovers) css.push('body.spot .sp-card { width: 168px !important; } body.spot .sp-row-cover, body.spot .sp-lcover { width: 64px !important; height: 64px !important; }');
     if (x.cards === 'small') css.push('body.spot .sp-card { width: 120px !important; } body.spot .sp-card.small { width: 96px !important; }');
     if (x.cards === 'large') css.push('body.spot .sp-card { width: 190px !important; } body.spot .sp-card.small { width: 140px !important; } body.spot .sp-card.wide { width: 290px !important; }');
-    if (x.glowPlay) css.push('body.spot .sp-row.playing .sp-row-cover, body.spot .sp-mini-cover { box-shadow: 0 0 18px color-mix(in srgb, var(--sp-green) 70%, transparent); }');
+    if (x.glowPlay) css.push(`body.spot .sp-row.playing .sp-row-cover, body.spot .sp-mini-cover { box-shadow: 0 0 18px ${AL(70)}; }`);
     if (x.shadow) css.push('body.spot .sp-card-cover, body.spot .sp-row-cover { box-shadow: 0 8px 20px rgba(0,0,0,.55); }');
-    if (x.outline) css.push('body.spot .sp-card-cover, body.spot .sp-row-cover, body.spot .sp-np-cover { outline: 2px solid color-mix(in srgb, var(--sp-green) 70%, transparent); outline-offset: -2px; }');
-    if (x.vinyl) css.push('body.spot .sp-np-cover { border-radius: 50% !important; width: min(78vw, 320px); height: min(78vw, 320px); margin: 0 auto; box-shadow: 0 0 0 10px #111, 0 0 0 11px rgba(255,255,255,.12), 0 20px 50px rgba(0,0,0,.6); } body.is-playing .sp-np-cover { animation: sxSpin 14s linear infinite; } @keyframes sxSpin { to { transform: rotate(360deg); } }');
-    if (x.npGlow) css.push('body.spot .sp-np-cover { box-shadow: 0 0 60px color-mix(in srgb, var(--sp-green) 55%, transparent), 0 20px 50px rgba(0,0,0,.5); }');
+    if (x.outline) css.push(`body.spot .sp-card-cover, body.spot .sp-row-cover, body.spot .sp-np-cover { outline: 2px solid ${AL(70)}; outline-offset: -2px; }`);
+    if (x.vinyl) css.push('body.spot .sp-np-cover { border-radius: 50% !important; width: min(78vw, 320px); height: min(78vw, 320px); margin: 0 auto; box-shadow: 0 0 0 10px #111, 0 0 0 11px rgba(255,255,255,.12), 0 20px 50px rgba(0,0,0,.6); }' + (x.motion === 'full' ? ' body.is-playing .sp-np-cover { animation: sxSpin 14s linear infinite; } @keyframes sxSpin { to { transform: rotate(360deg); } }' : ''));
+    if (x.npGlow) css.push(`body.spot .sp-np-cover { box-shadow: 0 0 60px ${AL(55)}, 0 20px 50px rgba(0,0,0,.5); }`);
+    if (x.npBg === 'black') css.push('body.spot .sp-np-bg { background: #000 !important; }');
+    if (x.npBg === 'accent') css.push(`body.spot .sp-np-bg { background: linear-gradient(to bottom, ${AM(60, '#000000')}, #000) !important; }`);
     if (x.bar === 'thin') css.push('body.spot .sp-np-bar { height: 2px !important; }');
     if (x.bar === 'thick') css.push('body.spot .sp-np-bar { height: 8px !important; border-radius: 4px; } body.spot .sp-np-fill { border-radius: 4px; }');
     if (x.bar === 'gradient') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg, var(--sp-green), #fff) !important; }');
     if (x.bar === 'rainbow') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg,#ff3b3b,#ffb23b,#f9ff3b,#3bff6b,#3bd8ff,#7b3bff,#ff3bd8) !important; }');
     if (x.textSize !== '100') css.push(`body.spot .view { zoom: ${Number(x.textSize) / 100}; }`);
     if (x.hideChips) css.push('body.spot .sp-home-top .sp-chips { display: none !important; }');
-    if (x.grain) css.push('body.spot::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'.9\' numOctaves=\'2\'/></filter><rect width=\'100%\' height=\'100%\' filter=\'url(%23n)\'/></svg>"); }');
-    if (x.aurora || x.bgStyle === 'aurora') css.push('body.spot { background-image: radial-gradient(60% 40% at 15% 0%, color-mix(in srgb, var(--sp-green) 22%, transparent), transparent 70%), radial-gradient(50% 35% at 90% 100%, color-mix(in srgb, var(--sp-green) 12%, transparent), transparent 70%) !important; background-attachment: fixed; animation: sxDrift 14s ease-in-out infinite alternate; } @keyframes sxDrift { to { background-position: 40px 30px, -30px -20px; } }');
-    if (x.bgStyle === 'glow') css.push('body.spot { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--sp-green) 22%, transparent), transparent 380px) !important; background-repeat: no-repeat; }');
-    if (x.bgStyle === 'gradient') css.push('body.spot { background-image: linear-gradient(160deg, color-mix(in srgb, var(--sp-green) 28%, var(--sp-bg, #121212)) 0%, var(--sp-bg, #121212) 55%, color-mix(in srgb, var(--sp-green) 10%, var(--sp-bg, #121212)) 100%) !important; background-attachment: fixed; }');
-    if (x.bgStyle === 'dots') css.push('body.spot { background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.5px) !important; background-size: 18px 18px; background-attachment: fixed; }');
-    if (x.tint) css.push('body.spot .sp-tabs { border-top: 2px solid color-mix(in srgb, var(--sp-green) 60%, transparent) !important; }');
+    if (x.grain) css.push('body.spot::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 9999; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'.9\' numOctaves=\'2\'/></filter><rect width=\'100%\' height=\'100%\' filter=\'url(%23n)\'/></svg>"); }');
+    const bgs = x.aurora ? 'aurora' : x.bgStyle;
+    if (bgs === 'aurora') css.push(`body.spot { background-image: radial-gradient(60% 40% at 15% 0%, ${AL(22)}, transparent 70%), radial-gradient(50% 35% at 90% 100%, ${AL(12)}, transparent 70%) !important; background-attachment: fixed; }` + (x.motion === 'full' ? ' body.spot { animation: sxDrift 14s ease-in-out infinite alternate; } @keyframes sxDrift { to { background-position: 40px 30px, -30px -20px; } }' : ''));
+    if (bgs === 'glow') css.push(`body.spot { background-image: linear-gradient(to bottom, ${AL(22)}, transparent 380px) !important; background-repeat: no-repeat; }`);
+    if (bgs === 'gradient') css.push(`body.spot { background-image: linear-gradient(160deg, ${AM(28, BG)} 0%, ${BG} 55%, ${AM(10, BG)} 100%) !important; background-attachment: fixed; }`);
+    if (bgs === 'dots') css.push('body.spot { background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.5px) !important; background-size: 18px 18px; background-attachment: fixed; }');
+    if (x.tint) css.push(`body.spot .sp-tabs { border-top: 2px solid ${AL(60)} !important; }`);
+    if (x.motion === 'off') css.push('body.spot *, body.spot *::before, body.spot *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }');
     let el = document.getElementById('sx-css');
     if (!el) { el = document.createElement('style'); el.id = 'sx-css'; document.head.appendChild(el); }
     el.textContent = css.join('\n');
+  }
+
+  // ---- the accent follows the cover of the song that's playing ----
+  let dynToken = 0;
+  async function trackAccent() {
+    const my = ++dynToken;
+    if (!SX().dynAccent) {
+      if (document.body.style.getPropertyValue('--sp-green')) { document.body.style.removeProperty('--sp-green'); if (typeof Personalize !== 'undefined') Personalize.apply(); applySX(); }
+      return;
+    }
+    const t = Player.current; if (!t) return;
+    try {
+      const col = await SpotUI.colorOf(UI.coverSrc(t));
+      if (my !== dynToken || !SX().dynAccent) return;
+      let c = toRGB(col);
+      const L = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+      if (L < .45) { const k = (.45 - L) / (1 - L); c = c.map((v) => v + (255 - v) * k); }
+      document.body.style.setProperty('--sp-green', toHex(c));
+      applySX();
+    } catch {}
   }
 
   // ---- the new tabs ----
@@ -113,24 +202,51 @@ const StoreX = (() => {
     { name: 'Sunset Drive', desc: 'Orange and magenta evening', accent: '#ff7a45', bg: '#0f0710', sx: { bgStyle: 'gradient', npGlow: true, font: 'avenir', cover: 'rounded', mini: 'accent' } },
     { name: 'Concert Poster', desc: 'Big type and heavy weight', accent: '#ffe600', bg: '#0a0a0a', sx: { weight: 'bold', font: 'copper', cover: 'square', outline: true, cards: 'large', tint: true } },
     { name: 'Ocean Calm', desc: 'Cool teal with a gentle glow', accent: '#2de2c9', bg: '#061a1a', sx: { bgStyle: 'aurora', font: 'optima', cover: 'soft', mini: 'glass', tabbar: 'glass' } },
+    { name: 'OLED Black', desc: 'True black that saves battery', accent: '#ffffff', bg: '#000000', sx: { npBg: 'black', bar: 'thin', heads: 'caps', chips: 'outline', cover: 'rounded' } },
+    { name: 'Album Colors', desc: 'The whole app takes on the cover playing', accent: '#1ed760', bg: '#0e0e0e', sx: { dynAccent: true, npGlow: true, glowPlay: true, bgStyle: 'glow', mini: 'accent', bar: 'gradient' } },
+    { name: 'Sakura', desc: 'Soft pink petals, round and gentle', accent: '#ffb3d1', bg: '#150a12', sx: { cover: 'soft', corners: 'soft', font: 'rounded', chips: 'outline', playBtn: 'rounded', bgStyle: 'glow', heads: 'accent' } },
+    { name: 'Retro Tape', desc: 'Warm film look with a typewriter font', accent: '#ff9d3b', bg: '#120c07', sx: { font: 'typewriter', imgFx: 'warm', grain: true, cover: 'square', dividers: true, heads: 'underline', playBtn: 'square' } },
     { name: 'Compact Pro', desc: 'Fit as much as possible', accent: '#1ed760', bg: '#000000', sx: { density: 'compact', cards: 'small', textSize: '90', cover: 'rounded', dividers: true } },
   ];
+  const KEEP = ['haptics', 'adapt', 'motion'];
+  function applyLook(L) {
+    SpotUI.haptic('medium');
+    const cur = S().sx || {};
+    const keep = {}; KEEP.forEach((k) => { if (cur[k] !== undefined) keep[k] = cur[k]; });
+    State.setSetting('accent', L.accent); State.setSetting('appBg', L.bg);
+    State.setSetting('sx', { ...L.sx, ...keep });
+    if (typeof Personalize !== 'undefined') Personalize.apply();
+    applySX(); trackAccent();
+    UI.toast(`${L.name} applied`);
+  }
   function looksTab(body) {
-    const { s, b } = sec('Looks', 'A whole style in one tap: accent, background, fonts, covers and effects. Fine-tune after in Colors and Style.');
-    body.appendChild(s);
-    b.className = 'ix-looks';
-    LOOKS.forEach((L) => {
-      const el = html(`<button class="ix-look" style="--a:${L.accent};--b:${L.bg}"><span class="ix-look-prev"><i></i><i></i><i></i></span><b>${esc(L.name)}</b><small>${esc(L.desc)}</small></button>`);
-      el.onclick = () => {
-        SpotUI.haptic('medium');
-        State.setSetting('accent', L.accent); State.setSetting('appBg', L.bg);
-        State.setSetting('sx', { ...L.sx });
-        if (typeof Personalize !== 'undefined') Personalize.apply();
-        applySX();
-        UI.toast(`${L.name} applied`);
+    const draw = () => {
+      body.innerHTML = '';
+      const dc = deviceCard(); if (dc) body.appendChild(dc);
+      const mine = S().myLooks || [];
+      const { s, b } = sec('Looks', 'A whole style in one tap: accent, background, fonts, covers and effects. Fine-tune after in Colors and Style.');
+      body.appendChild(s);
+      b.className = 'ix-looks';
+      const card = (L, del) => {
+        const el = html(`<div class="ix-look-w"><button class="ix-look" style="--a:${L.accent};--b:${L.bg}"><span class="ix-look-prev"><i></i><i></i><i></i></span><b>${esc(L.name)}</b><small>${esc(L.desc)}</small></button>${del ? `<button class="ix-look-x" aria-label="Delete">${icon('close', 14)}</button>` : ''}</div>`);
+        $('.ix-look', el).onclick = () => applyLook(L);
+        if (del) $('.ix-look-x', el).onclick = () => { State.setSetting('myLooks', mine.filter((m) => m.id !== L.id)); draw(); };
+        b.appendChild(el);
       };
-      b.appendChild(el);
-    });
+      LOOKS.forEach((L) => card(L, false));
+      const { s: s2, b: b2 } = sec('My Looks', 'Save what your app looks like right now and bring it back any time.');
+      body.appendChild(s2);
+      b2.className = 'ix-looks';
+      mine.forEach((L) => { const el = html(`<div class="ix-look-w"><button class="ix-look" style="--a:${L.accent};--b:${L.bg}"><span class="ix-look-prev"><i></i><i></i><i></i></span><b>${esc(L.name)}</b><small>${esc(L.desc)}</small></button><button class="ix-look-x" aria-label="Delete">${icon('close', 14)}</button></div>`); $('.ix-look', el).onclick = () => applyLook(L); $('.ix-look-x', el).onclick = () => { State.setSetting('myLooks', mine.filter((m) => m.id !== L.id)); draw(); }; b2.appendChild(el); });
+      const add = html(`<button class="ix-look ix-look-add">${icon('plusBig', 26)}<b>Save current look</b><small>Colors + style</small></button>`);
+      add.onclick = () => {
+        const n = mine.length + 1;
+        const L = { id: 'ml' + Date.now().toString(36), name: `My Look ${n}`, desc: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), accent: toHex(accentRGB()), bg: bgHex(), sx: { ...(S().sx || {}) } };
+        State.setSetting('myLooks', [...mine, L]); SpotUI.haptic('success'); UI.toast(`${L.name} saved`); draw();
+      };
+      b2.appendChild(add);
+    };
+    draw();
   }
 
   async function iconsTab(body) {
@@ -197,30 +313,61 @@ const StoreX = (() => {
     b.className = 'pz-list';
     list.forEach(([k, name, sub]) => {
       const el = html(`<label class="pz-row"><span><b>${esc(name)}</b><small>${esc(sub)}</small></span><input type="checkbox" class="toggle" ${SX()[k] ? 'checked' : ''} /></label>`);
-      $('input', el).onchange = (e) => { SpotUI.haptic('select'); setSX(k, e.target.checked); };
+      $('input', el).onchange = (e) => { SpotUI.haptic('select'); setSX(k, e.target.checked); if (k === 'dynAccent') trackAccent(); };
       b.appendChild(el);
     });
   }
+  function deviceCard() {
+    const d = dev();
+    if (!d) return null;
+    const i = d.info, c = canDo();
+    const eff = effective(SX());
+    const notes = [];
+    notes.push(`${c.altIcons ? '✓' : '✕'} Home Screen icons`);
+    notes.push(`${c.glass ? '✓' : '✕'} Frosted glass bars`);
+    notes.push(`${c.zoom ? '✓' : '✕'} Text size`);
+    const light = SX().adapt && (i.tier === 'low' || i.lowPower);
+    const el = html(`<div class="ix-dev"><span class="ix-dev-ic">${icon('phone', 22)}</span><span class="ix-dev-t"><b>${esc(d.describe())}</b><small>${notes.join('  ')}</small>${light ? `<small class="ix-dev-warn">${i.lowPower ? 'Low Power Mode is on' : 'Older iPhone'}: moving backgrounds and film grain are paused to save battery.</small>` : ''}</span></div>`);
+    return el;
+  }
   function styleTab(body) {
+    const dc = deviceCard(); if (dc) body.appendChild(dc);
+    const c = canDo();
+    const only = (list, key, ok) => list.filter((o) => ok || o[0] !== key);
     choice(body, 'Cover shape', 'Album and song art everywhere', 'cover', [['default', 'Default'], ['square', 'Square'], ['rounded', 'Rounded'], ['soft', 'Extra round'], ['circle', 'Circle']]);
+    choice(body, 'Cover filter', 'A color effect on all artwork', 'imgFx', [['none', 'None'], ['vivid', 'Vivid'], ['warm', 'Warm'], ['cool', 'Cool'], ['fade', 'Faded'], ['mono', 'Black & white']]);
     choice(body, 'Home cards', 'Size of the cards on Home', 'cards', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
     choice(body, 'Density', 'How much fits on screen', 'density', [['compact', 'Compact'], ['cozy', 'Cozy'], ['roomy', 'Roomy']]);
-    choice(body, 'Text size', 'Everything inside pages', 'textSize', [['90', 'Small'], ['100', 'Default'], ['110', 'Large'], ['120', 'Larger']]);
+    if (c.zoom) choice(body, 'Text size', 'Everything inside pages', 'textSize', [['90', 'Small'], ['100', 'Default'], ['110', 'Large'], ['120', 'Larger']]);
+    choice(body, 'Headings', 'Section titles like "Made for you"', 'heads', [['normal', 'Normal'], ['caps', 'Small caps'], ['accent', 'Accent color'], ['underline', 'Underlined']]);
+    choice(body, 'Filter chips', 'The chips on Home, Library and Search', 'chips', [['pill', 'Pill'], ['square', 'Square'], ['outline', 'Outline']]);
     choice(body, 'Corners', 'Cards, sheets and the mini player', 'corners', [['sharp', 'Sharp'], ['normal', 'Normal'], ['soft', 'Soft']]);
     choice(body, 'Background', 'Behind everything', 'bgStyle', [['solid', 'Solid'], ['glow', 'Top glow'], ['gradient', 'Gradient'], ['aurora', 'Moving aurora'], ['dots', 'Dots']]);
-    choice(body, 'Tab bar', 'The bar at the bottom', 'tabbar', [['labels', 'Icons + names'], ['icons', 'Icons only'], ['glass', 'Frosted glass']]);
-    choice(body, 'Mini player', 'The player above the tab bar', 'mini', [['solid', 'Solid'], ['glass', 'Frosted glass'], ['accent', 'Accent color'], ['float', 'Floating']]);
+    choice(body, 'Tab bar', 'The bar at the bottom', 'tabbar', only([['labels', 'Icons + names'], ['icons', 'Icons only'], ['glass', 'Frosted glass']], 'glass', c.glass));
+    choice(body, 'Tab icon size', 'Bigger is easier to hit', 'tabSize', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
+    choice(body, 'Mini player', 'The player above the tab bar', 'mini', only([['solid', 'Solid'], ['glass', 'Frosted glass'], ['accent', 'Accent color'], ['float', 'Floating']], 'glass', c.glass));
+    choice(body, 'Play button', 'The big green button', 'playBtn', [['round', 'Round'], ['rounded', 'Rounded'], ['square', 'Square'], ['pill', 'Wide pill']]);
+    choice(body, 'Now Playing background', 'Behind the big cover', 'npBg', [['album', 'Album colors'], ['accent', 'Accent color'], ['black', 'Pure black']]);
     choice(body, 'Progress bar', 'In Now Playing', 'bar', [['thin', 'Thin'], ['default', 'Default'], ['thick', 'Thick'], ['gradient', 'Gradient'], ['rainbow', 'Rainbow']]);
     choice(body, 'Text weight', 'Titles and headings', 'weight', [['light', 'Light'], ['normal', 'Normal'], ['bold', 'Heavy']]);
+    choice(body, 'Motion', 'Animations in the app', 'motion', [['full', 'Full'], ['calm', 'Calm'], ['off', 'Off']]);
+    choice(body, 'Haptics', 'Taps you can feel', 'haptics', [['on', 'On'], ['light', 'Light only'], ['off', 'Off']]);
+    toggles(body, 'Color', [
+      ['dynAccent', 'Accent follows the album', 'Buttons and highlights take the color of the cover that is playing'],
+    ]);
     toggles(body, 'Now Playing', [
       ['vinyl', 'Spinning vinyl', 'A round cover that spins while music plays'], ['npGlow', 'Cover glow', 'An accent-colored glow behind the cover'], ['outline', 'Accent outline on covers', 'A thin colored ring around art'],
     ]);
     toggles(body, 'Effects', [
       ['glowPlay', 'Glow on the playing song', 'The cover of what\'s playing gets an accent glow'], ['shadow', 'Cover shadows', 'Art floats above the page'],
-      ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'], ['hideChips', 'Hide Home filter chips', 'A cleaner top of Home'],
+      ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'],
+      ['hideRowArt', 'Text-only song lists', 'Hide the small covers next to songs'], ['hideChips', 'Hide Home filter chips', 'A cleaner top of Home'],
+    ]);
+    toggles(body, 'This iPhone', [
+      ['adapt', 'Auto-adjust for my iPhone', 'Pause heavy effects on older iPhones and in Low Power Mode'],
     ]);
     const r = html('<button class="pz-reset">Reset Style to default</button>');
-    r.onclick = () => { State.setSetting('sx', undefined); applySX(); UI.toast('Style reset'); App.render(true); };
+    r.onclick = () => { State.setSetting('sx', undefined); applySX(); trackAccent(); UI.toast('Style reset'); App.render(true); };
     body.appendChild(r);
   }
   function typeTab(body) {
@@ -239,6 +386,16 @@ const StoreX = (() => {
     addThemes();
     applySX();
     State.on && State.on('settings', applySX);
+    window.addEventListener('aurora-device', applySX);
+    // haptics setting
+    try {
+      if (typeof native !== 'undefined' && native.haptic && !native.__sxh) {
+        const hf = native.haptic; native.__sxh = true;
+        native.haptic = (kind) => { const m = SX().haptics; if (m === 'off') return; return hf.call(native, m === 'light' ? 'light' : kind); };
+      }
+    } catch {}
+    try { Player.on && Player.on('track', trackAccent); trackAccent(); } catch {}
+    if (typeof Personalize !== 'undefined' && Personalize.apply && !Personalize.__sx) { const pf = Personalize.apply; Personalize.__sx = true; Personalize.apply = (...a) => { const r = pf.apply(Personalize, a); try { applySX(); } catch {} return r; }; }
     const st = Views.store;
     if (!st || st.__sx) return;
     const r = st.render;
