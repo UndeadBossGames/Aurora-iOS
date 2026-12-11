@@ -29,6 +29,7 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "seek", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setRate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSound", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "soundStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setQueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "standDown", returnType: CAPPluginReturnPromise),
@@ -186,6 +187,10 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         SoundFX.shared.set(on: call.getBool("on") ?? false, gains: gains, preampDb: Float(call.getDouble("preamp") ?? 0),
                            mono: call.getBool("mono") ?? false, balance: Float(call.getDouble("balance") ?? 0), limiter: call.getBool("limiter") ?? false)
         call.resolve(["ok": true])
+    }
+
+    @objc func soundStatus(_ call: CAPPluginCall) {
+        call.resolve(SoundFX.shared.status())
     }
 
     @objc func setRate(_ call: CAPPluginCall) {

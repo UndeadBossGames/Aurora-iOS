@@ -36,6 +36,12 @@ final class SoundFX {
     private(set) var config = SoundConfig(on: false, gains: [Float](repeating: 0, count: 10), preampDb: 0, mono: false, balance: 0, limiter: false, version: 0)
     private var counter = 0
 
+    // what the Sound page shows so you can see the equalizer is really touching the audio
+    var attached = 0
+    var attachFailed = 0
+    var framesSeen: Int64 = 0
+    var formatNote = ""
+
     func set(on: Bool, gains: [Float], preampDb: Float, mono: Bool, balance: Float, limiter: Bool) {
         counter += 1
         var g = gains
@@ -43,9 +49,24 @@ final class SoundFX {
         config = SoundConfig(on: on, gains: Array(g.prefix(10)), preampDb: preampDb, mono: mono, balance: max(-1, min(1, balance)), limiter: limiter, version: counter)
     }
 
-    /// Put the tap on a song before it plays.
+    func status() -> [String: Any] {
+        return ["attached": attached, "failed": attachFailed, "frames": Int(framesSeen), "format": formatNote, "active": config.active]
+    }
+
+    /// Put the tap on a song before it plays. If the file's tracks aren't loaded yet, wait for them
+    /// and attach a moment later (the song may already be playing: the tap still takes effect).
     func attach(_ item: AVPlayerItem) {
-        guard let track = item.asset.tracks(withMediaType: .audio).first else { return }
+        let asset = item.asset
+        if let track = asset.tracks(withMediaType: .audio).first { install(item, track); return }
+        asset.loadValuesAsynchronously(forKeys: ["tracks"]) { [weak self, weak item] in
+            DispatchQueue.main.async {
+                guard let self = self, let item = item else { return }
+                if let track = item.asset.tracks(withMediaType: .audio).first { self.install(item, track) } else { self.attachFailed += 1 }
+            }
+        }
+    }
+
+    private func install(_ item: AVPlayerItem, _ track: AVAssetTrack) {
         var cb = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
             clientInfo: nil,
@@ -67,19 +88,20 @@ final class SoundFX {
                 st.process(bufList, Int(framesOut.pointee))
             })
         var tap: Unmanaged<MTAudioProcessingTap>?
-        guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &tap) == noErr, let t = tap else { return }
+        guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &cb, kMTAudioProcessingTapCreationFlag_PostEffects, &tap) == noErr, let t = tap else { attachFailed += 1; return }
         let params = AVMutableAudioMixInputParameters(track: track)
         params.audioTapProcessor = t.takeRetainedValue()
         let mix = AVMutableAudioMix()
         mix.inputParameters = [params]
         item.audioMix = mix
+        attached += 1
     }
 }
 
 private final class TapState {
     var rate: Float = 44100
-    var channels = 2
     var interleaved = false
+    var isFloat = true
     var usable = false
     var seen = -1
     // per channel, per band: 5 coefficients (b0 b1 b2 a1 a2) and 2 state values
@@ -88,11 +110,14 @@ private final class TapState {
 
     func prepare(_ f: AudioStreamBasicDescription) {
         rate = Float(f.mSampleRate)
-        channels = max(1, min(2, Int(f.mChannelsPerFrame)))
         interleaved = (f.mFormatFlags & kAudioFormatFlagIsNonInterleaved) == 0
-        usable = f.mFormatID == kAudioFormatLinearPCM && (f.mFormatFlags & kAudioFormatFlagIsFloat) != 0 && f.mBitsPerChannel == 32
+        isFloat = (f.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+        let bits = Int(f.mBitsPerChannel)
+        usable = f.mFormatID == kAudioFormatLinearPCM && ((isFloat && bits == 32) || (!isFloat && bits == 16))
         z = [Float](repeating: 0, count: 2 * 10 * 2)
         seen = -1
+        let ch = Int(f.mChannelsPerFrame)
+        SoundFX.shared.formatNote = "\(Int(rate)) Hz, \(ch) ch, \(isFloat ? "float" : "int")\(bits), \(interleaved ? "interleaved" : "planar")" + (usable ? "" : " (not supported)")
     }
 
     private func recalc(_ c: SoundConfig) {
@@ -112,52 +137,72 @@ private final class TapState {
         }
     }
 
+    @inline(__always) private func filter(_ input: Float, _ ch: Int, _ c: SoundConfig) -> Float {
+        var x = input
+        for b in 0..<10 where abs(c.gains[b]) > 0.05 {
+            let o = b * 5, zi = (ch * 10 + b) * 2
+            let y = coef[o] * x + z[zi]
+            z[zi] = coef[o + 1] * x - coef[o + 3] * y + z[zi + 1]
+            z[zi + 1] = coef[o + 2] * x - coef[o + 4] * y
+            x = y
+        }
+        return x
+    }
+
+    @inline(__always) private func shape(_ v: Float, _ limiter: Bool) -> Float {
+        if limiter {
+            let a = abs(v)
+            if a > 0.8 { return (v < 0 ? -1 : 1) * (0.8 + 0.2 * tanhf((a - 0.8) / 0.2)) }
+            return v
+        }
+        return max(-1, min(1, v))
+    }
+
     func process(_ list: UnsafeMutablePointer<AudioBufferList>, _ frames: Int) {
         let c = SoundFX.shared.config
         guard usable, c.active, frames > 0 else { return }
         if seen != c.version { recalc(c); seen = c.version }
         let abl = UnsafeMutableAudioBufferListPointer(list)
-        var ptrs: [UnsafeMutablePointer<Float>] = []
+        var f0: UnsafeMutablePointer<Float>? = nil, f1: UnsafeMutablePointer<Float>? = nil
+        var i0: UnsafeMutablePointer<Int16>? = nil, i1: UnsafeMutablePointer<Int16>? = nil
         var stride = 1
         if interleaved {
             guard abl.count >= 1, let d = abl[0].mData else { return }
-            let n = Int(abl[0].mNumberChannels)
-            stride = max(1, n)
-            let base = d.assumingMemoryBound(to: Float.self)
-            for ch in 0..<min(2, n) { ptrs.append(base + ch) }
+            let n = max(1, Int(abl[0].mNumberChannels))
+            stride = n
+            if isFloat { let b = d.assumingMemoryBound(to: Float.self); f0 = b; if n > 1 { f1 = b + 1 } }
+            else { let b = d.assumingMemoryBound(to: Int16.self); i0 = b; if n > 1 { i1 = b + 1 } }
         } else {
-            for ch in 0..<min(2, abl.count) { if let d = abl[ch].mData { ptrs.append(d.assumingMemoryBound(to: Float.self)) } }
+            guard abl.count >= 1, let d0 = abl[0].mData else { return }
+            if isFloat { f0 = d0.assumingMemoryBound(to: Float.self) } else { i0 = d0.assumingMemoryBound(to: Int16.self) }
+            if abl.count > 1, let d1 = abl[1].mData {
+                if isFloat { f1 = d1.assumingMemoryBound(to: Float.self) } else { i1 = d1.assumingMemoryBound(to: Int16.self) }
+            }
         }
-        guard !ptrs.isEmpty else { return }
-        let nch = ptrs.count
+        let stereo = isFloat ? (f1 != nil) : (i1 != nil)
         let eq = c.eqOn
         for i in 0..<frames {
-            var s0: Float = 0, s1: Float = 0
-            for ch in 0..<nch {
-                var x = ptrs[ch][i * stride]
-                if eq {
-                    for b in 0..<10 where abs(c.gains[b]) > 0.05 {
-                        let o = b * 5, zi = (ch * 10 + b) * 2
-                        let y = coef[o] * x + z[zi]
-                        z[zi] = coef[o + 1] * x - coef[o + 3] * y + z[zi + 1]
-                        z[zi + 1] = coef[o + 2] * x - coef[o + 4] * y
-                        x = y
-                    }
-                }
-                if ch == 0 { s0 = x * c.preamp } else { s1 = x * c.preamp }
+            let o = i * stride
+            var s0: Float = isFloat ? f0![o] : Float(i0![o]) / 32768
+            var s1: Float = 0
+            if stereo { s1 = isFloat ? f1![o] : Float(i1![o]) / 32768 }
+            if eq {
+                s0 = filter(s0, 0, c)
+                if stereo { s1 = filter(s1, 1, c) }
             }
-            if nch == 2 {
+            s0 *= c.preamp
+            if stereo {
+                s1 *= c.preamp
                 if c.mono { let m = (s0 + s1) * 0.5; s0 = m; s1 = m }
                 s0 *= c.left; s1 *= c.right
             }
-            for ch in 0..<nch {
-                var y = ch == 0 ? s0 : s1
-                if c.limiter {
-                    let a = abs(y)
-                    if a > 0.8 { y = (y < 0 ? -1 : 1) * (0.8 + 0.2 * tanhf((a - 0.8) / 0.2)) }
-                } else if y > 1 { y = 1 } else if y < -1 { y = -1 }
-                ptrs[ch][i * stride] = y
+            s0 = shape(s0, c.limiter)
+            if isFloat { f0![o] = s0 } else { i0![o] = Int16(s0 * 32767) }
+            if stereo {
+                s1 = shape(s1, c.limiter)
+                if isFloat { f1![o] = s1 } else { i1![o] = Int16(s1 * 32767) }
             }
         }
+        SoundFX.shared.framesSeen += Int64(frames)
     }
 }
