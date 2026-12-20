@@ -194,7 +194,8 @@
     let edge = null;
     document.addEventListener('touchstart', (e) => {
       const t = e.touches[0];
-      edge = t.clientX < 22 && !body.classList.contains('np-open') && !document.querySelector('.modal-backdrop') ? { x: t.clientX, y: t.clientY } : null;
+      // (the phone layout has its own finger-following swipes in spot-core.js)
+      edge = !body.classList.contains('spot') && t.clientX < 22 && !body.classList.contains('np-open') && !document.querySelector('.modal-backdrop') ? { x: t.clientX, y: t.clientY } : null;
     }, { passive: true });
     document.addEventListener('touchend', (e) => {
       if (!edge) return;

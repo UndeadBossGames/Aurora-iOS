@@ -129,15 +129,18 @@ const SpotPlayer = (() => {
     const sc = $('.sp-np-scroll', np);
     let s = null;
     np.addEventListener('touchstart', (e) => { if (sc.scrollTop <= 0 && !e.target.closest('.sp-np-bar, .sp-np-cards')) s = { x: e.touches[0].clientX, y: e.touches[0].clientY, art: !!e.target.closest('.sp-np-art') }; }, { passive: true });
-    np.addEventListener('touchmove', (e) => { if (!s) return; const dy = e.touches[0].clientY - s.y; if (dy > 0 && Math.abs(e.touches[0].clientX - s.x) < dy) $('.sp-np-main', np).style.transform = `translateY(${dy * 0.6}px)`; }, { passive: true });
+    // the whole player follows your finger down (no lag), then eases the rest of the way
+    const follow = (dy) => { np.style.transition = 'none'; np.style.transform = `translate3d(0,${dy}px,0)`; s.moved = true; };
+    np.addEventListener('touchmove', (e) => { if (!s) return; const dy = e.touches[0].clientY - s.y; if (dy > 6 && Math.abs(e.touches[0].clientX - s.x) < dy) follow(dy > 0 ? dy * 0.85 : 0); }, { passive: true });
     np.addEventListener('touchend', (e) => {
       if (!s) return;
       const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-      $('.sp-np-main', np).style.transform = '';
-      if (dy > 120 && Math.abs(dx) < dy) close();
+      if (s.moved) { np.style.transition = ''; np.style.transform = ''; }
+      if (dy > 110 && Math.abs(dx) < dy) close();
       else if (s.art && Math.abs(dx) > 60 && Math.abs(dy) < 50) { SpotUI.haptic('select'); dx < 0 ? Player.next() : Player.prev(); }
       s = null;
     }, { passive: true });
+    np.addEventListener('touchcancel', () => { if (s && s.moved) { np.style.transition = ''; np.style.transform = ''; } s = null; }, { passive: true });
   }
 
   function open() {

@@ -131,8 +131,10 @@ const SpotUI = (() => {
     const card = $('.sp-sheet-card', el);
     let y0 = null, dy = 0;
     card.addEventListener('touchstart', (e) => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
-    card.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); card.style.transform = `translateY(${dy}px)`; }, { passive: true });
-    card.addEventListener('touchend', () => { if (y0 === null) return; card.style.transform = ''; if (dy > 110) closeSheet(); y0 = null; }, { passive: true });
+    card.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 0) { card.style.transition = 'none'; card.style.transform = `translate3d(0,${dy}px,0)`; } }, { passive: true });
+    const release = () => { if (y0 === null) return; card.style.transition = ''; card.style.transform = ''; if (dy > 110) closeSheet(); y0 = null; dy = 0; };
+    card.addEventListener('touchend', release, { passive: true });
+    card.addEventListener('touchcancel', release, { passive: true });
     document.body.appendChild(el);
     sheetEl = el;
     body.classList.add('sp-sheet-open');
@@ -195,7 +197,7 @@ const SpotUI = (() => {
   }
 
   // ---------- side menu (tap your avatar) ----------
-  function openDrawer() {
+  function buildDrawer(show) {
     closeSheet();
     let d = $('#sp-drawer');
     if (!d) { d = html('<aside id="sp-drawer" class="sp-drawer"></aside>'); document.body.appendChild(d); }
@@ -251,11 +253,11 @@ const SpotUI = (() => {
       downloader: () => App.go('downloader'), wrapped: () => App.go('wrapped'), store: () => App.go('store'), sound: () => App.go('sound'), dj: () => App.go('djpage'), connect: () => App.go('connectpage'),
     })[b.dataset.a]()));
     $$('.sp-dr-friend[data-code]', d).forEach((b) => b.onclick = () => go(() => App.go('friendlib', b.dataset.code)));
-    S.drawer = true;
     if (typeof Signing !== 'undefined') Signing.paint();
-    body.classList.add('sp-drawer-open');
-    haptic('light');
+    if (show) { S.drawer = true; body.classList.add('sp-drawer-open'); haptic('light'); }
+    return d;
   }
+  function openDrawer() { buildDrawer(true); }
   function closeDrawer() { S.drawer = false; body.classList.remove('sp-drawer-open'); }
 
   // ---------- tab bar ----------
@@ -303,6 +305,112 @@ const SpotUI = (() => {
     body.dataset.spView = v || '';
   }
 
+  // ---------- smooth page changes and finger-following swipes ----------
+  const reduceMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  // the new page eases in: forward slides in from the right, back from the left, tabs just fade
+  function animateIn(kind) {
+    if (reduceMotion()) return;
+    const v = $('#view');
+    if (!v) return;
+    v.classList.remove('nav-fwd', 'nav-back', 'nav-tab');
+    void v.offsetWidth;
+    v.classList.add('nav-' + kind);
+  }
+
+  function installGestures() {
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+    let g = null;
+    const W = () => window.innerWidth || 390;
+    const drawerW = () => Math.round(W() * 0.84);
+
+    const paintDrawer = (p) => {
+      const d = $('#sp-drawer'), sh = $('#sp-shade'), app = $('.app');
+      if (app) app.style.transform = `translate3d(${p * drawerW()}px,0,0)`;
+      if (d) d.style.transform = `translate3d(${(p - 1) * 100}%,0,0)`;
+      if (sh) { sh.style.opacity = String(p); sh.style.transform = `translate3d(${p * drawerW()}px,0,0)`; }
+    };
+    const clearDrawer = () => {
+      const d = $('#sp-drawer'), sh = $('#sp-shade'), app = $('.app');
+      [app, d, sh].forEach((el) => { if (el) { el.style.transform = ''; el.style.opacity = ''; } });
+    };
+    const mainEl = () => $('#main');
+    const paintBack = (x) => {
+      const m = mainEl(); if (!m) return;
+      m.style.transform = `translate3d(${x}px,0,0)`;
+      m.style.boxShadow = '-10px 0 30px rgba(0,0,0,' + (0.45 * (1 - clamp(x / W(), 0, 1))).toFixed(3) + ')';
+    };
+    const clearBack = () => {
+      const m = mainEl(); if (!m) return;
+      m.style.transition = ''; m.style.transform = ''; m.style.opacity = ''; m.style.boxShadow = '';
+    };
+
+    document.addEventListener('touchstart', (e) => {
+      g = null;
+      if (e.touches.length !== 1 || body.classList.contains('sp-np-open') || body.classList.contains('sp-sheet-open')) return;
+      const t = e.touches[0];
+      const view = App.current && App.current.view;
+      const back = $('#sp-back');
+      let kind = null;
+      if (S.drawer) kind = 'close';
+      else if (t.clientX < 24 && ROOT_VIEWS.includes(view)) kind = 'open';
+      else if (t.clientX < 24 && view && back && !back.hidden) kind = 'back';
+      if (kind) g = { kind, x0: t.clientX, y0: t.clientY, lastX: t.clientX, lastT: performance.now(), vx: 0, locked: false, p: kind === 'close' ? 1 : 0, x: 0, busy: false };
+    }, { passive: true, capture: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!g || g.busy) return;
+      const t = e.touches[0];
+      const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+      if (!g.locked) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        const wrongWay = g.kind === 'close' ? dx > 0 : dx < 0;
+        if (Math.abs(dy) > Math.abs(dx) || wrongWay) { g = null; return; }
+        g.locked = true;
+        body.classList.add('sp-dragging');
+        if (g.kind === 'open') buildDrawer(false);
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      const dt = Math.max(1, now - g.lastT);
+      g.vx = 0.8 * g.vx + 0.2 * ((t.clientX - g.lastX) / dt);
+      g.lastX = t.clientX; g.lastT = now;
+      if (g.kind === 'back') { g.x = clamp(dx, 0, W()); paintBack(g.x); }
+      else { g.p = clamp((g.kind === 'close' ? 1 : 0) + dx / drawerW(), 0, 1); paintDrawer(g.p); }
+    }, { passive: false, capture: true });
+
+    const finish = (cancelled) => {
+      if (!g || !g.locked) { g = null; return; }
+      const gg = g;
+      body.classList.remove('sp-dragging');
+      if (gg.kind === 'back') {
+        const go = !cancelled && (gg.x > W() * 0.33 || gg.vx > 0.35) && gg.vx > -0.25;
+        gg.busy = true;
+        const m = mainEl();
+        if (go && m) {
+          haptic('light');
+          m.style.transition = 'transform .2s cubic-bezier(.3,.7,.3,1), opacity .2s ease-out';
+          m.style.transform = `translate3d(${Math.round(W() * 0.35)}px,0,0)`;
+          m.style.opacity = '0';
+          setTimeout(() => { clearBack(); App.back(); g = null; }, 200);
+        } else if (m) {
+          m.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s';
+          m.style.transform = 'translate3d(0,0,0)';
+          m.style.boxShadow = '';
+          setTimeout(() => { clearBack(); g = null; }, 260);
+        } else g = null;
+        return;
+      }
+      const open = cancelled ? gg.kind === 'close' : gg.vx > 0.25 ? true : gg.vx < -0.25 ? false : gg.p > 0.5;
+      // clearing the finger-driven values while the class changes lets the stylesheet animate the rest of the way
+      clearDrawer();
+      if (open) { S.drawer = true; body.classList.add('sp-drawer-open'); if (gg.kind === 'open') haptic('light'); }
+      else { S.drawer = false; body.classList.remove('sp-drawer-open'); }
+      g = null;
+    };
+    document.addEventListener('touchend', () => finish(false), { passive: true, capture: true });
+    document.addEventListener('touchcancel', () => finish(true), { passive: true, capture: true });
+  }
+
   // ---------- turn it on ----------
   function setup() {
     S.active = true;
@@ -326,28 +434,22 @@ const SpotUI = (() => {
       closeSheet(); closeDrawer();
       if (view === 'library') view = 'yourlib';
       if (view === 'profile' && rest[0] && rest[0] !== State.S.profiles.activeId) { /* other profiles: classic page */ }
+      const before = App.current;
       const r = go(view, ...rest);
       renderTabs(); renderBack();
+      const now = App.current;
+      if (before && now && (before.view !== now.view || before.param !== now.param)) {
+        animateIn(ROOT_VIEWS.includes(before.view) && ROOT_VIEWS.includes(now.view) ? 'tab' : 'fwd');
+      }
       return r;
     };
     const back = App.back;
-    App.back = () => { closeSheet(); closeDrawer(); back(); renderTabs(); renderBack(); };
+    App.back = () => { closeSheet(); closeDrawer(); back(); renderTabs(); renderBack(); animateIn('back'); };
     // every "new playlist" button: name it, then add songs
     App.newPlaylist = () => SpotViews.createPlaylist();
     // song menus become bottom sheets
     UI.trackMenu = (t, _x, _y, ctx) => trackSheet(t, ctx || {});
-    // swipe from the left edge on a tab's first page opens the side menu; tap outside closes it
-    document.addEventListener('touchstart', (e) => {
-      const t = e.touches[0];
-      S.edge = !S.drawer && t.clientX < 24 && ROOT_VIEWS.includes(App.current && App.current.view) && !body.classList.contains('sp-np-open') ? { x: t.clientX, y: t.clientY } : null;
-      S.dclose = S.drawer ? { x: t.clientX, y: t.clientY } : null;
-    }, { passive: true, capture: true });
-    document.addEventListener('touchend', (e) => {
-      const t = e.changedTouches[0];
-      if (S.edge && t.clientX - S.edge.x > 60 && Math.abs(t.clientY - S.edge.y) < 60) openDrawer();
-      if (S.dclose && S.dclose.x - t.clientX > 60) closeDrawer();
-      S.edge = null; S.dclose = null;
-    }, { passive: true, capture: true });
+    installGestures();
     const shade = html('<div id="sp-shade" class="sp-shade"></div>');
     shade.onclick = closeDrawer;
     document.body.appendChild(shade);

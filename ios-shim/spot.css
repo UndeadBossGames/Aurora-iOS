@@ -30,7 +30,7 @@ body.spot[data-sp-view="collection"] .view, body.spot[data-sp-view="profile"] .v
 
 /* side menu: the page slides right and dims */
 body.spot.sp-drawer-open .app { transform: translateX(84vw); }
-.sp-shade { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .28s; }
+.sp-shade { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .28s, transform .28s cubic-bezier(.2, .8, .2, 1); }
 body.sp-drawer-open .sp-shade { opacity: 1; pointer-events: auto; transform: translateX(84vw); }
 .sp-drawer {
   position: fixed; top: 0; bottom: 0; left: 0; width: 84vw; z-index: 71;
@@ -1032,3 +1032,20 @@ body.spot .st-hero-text h1 { font-size: 26px !important; margin: 4px 0 10px !imp
 .dev-ipad .sp-card { width: 190px; }
 .perf-low .sp-np-bg, .dev-lowpower .sp-np-bg { transition: none; }
 @media (prefers-reduced-motion: reduce) { body.spot *, body.spot *::before, body.spot *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
+
+/* ---------- smooth, finger-following motion ---------- */
+body.sp-dragging .app, body.sp-dragging .sp-drawer, body.sp-dragging .sp-shade { transition: none !important; }
+body.sp-dragging { -webkit-user-select: none; user-select: none; }
+body.spot #main { will-change: auto; }
+/* a new page eases in: forward from the right, back from the left, tabs just fade */
+@keyframes spNavFwd { from { opacity: 0; transform: translate3d(26px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes spNavBack { from { opacity: 0; transform: translate3d(-22px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes spNavTab { from { opacity: 0; } to { opacity: 1; } }
+body.spot .view.nav-fwd { animation: spNavFwd .3s cubic-bezier(.22, .9, .28, 1); }
+body.spot .view.nav-back { animation: spNavBack .28s cubic-bezier(.22, .9, .28, 1); }
+body.spot .view.nav-tab { animation: spNavTab .2s ease-out; }
+body.perf-low.spot .view.nav-fwd, body.perf-low.spot .view.nav-back { animation: spNavTab .16s ease-out; }
+/* smoother sheets and the full-screen player */
+.sp-sheet-card { will-change: transform; }
+.sp-sheet-dim { transition: opacity .26s ease; }
+.sp-sheet:not(.open) .sp-sheet-card { transition-duration: .22s; transition-timing-function: cubic-bezier(.4, 0, .9, .6); }
