@@ -69,6 +69,10 @@ if ! grep -q AVAudioSession "$DELEGATE"; then
 fi
 grep -q 'setCategory(.playback' "$DELEGATE" || { echo "patch-ios: could not add the audio session to AppDelegate.swift" >&2; exit 1; }
 
+# Videos (MP4/MOV) stream in pieces instead of being read whole on the main thread
+python3 ios-native/patch-asset-handler.py node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift
+grep -q AuroraMediaStreamer node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift || { echo "patch-ios: could not patch the asset handler" >&2; exit 1; }
+
 # Alternate app icons (Settings > Personalize > App icon): one single-size icon set each.
 # add-native.rb turns on "include all app icon assets" so iOS can switch to them.
 for f in assets/icons/*.png; do
