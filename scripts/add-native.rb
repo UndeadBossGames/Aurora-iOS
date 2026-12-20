@@ -69,6 +69,8 @@ target.build_configurations.each do |c|
   s['SWIFT_OBJC_BRIDGING_HEADER'] = 'App/App-Bridging-Header.h'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
   s['ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS'] = 'YES'  # alternate app icons
+  alt = Dir.glob(File.join(__dir__, '..', 'assets', 'icons', '*.png')).map { |f| 'AppIcon-' + File.basename(f, '.png') }.sort
+  s['ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES'] = alt.join(' ') unless alt.empty?  # tells Xcode to list them in Info.plist so iOS lets the app switch icons
 end
 
 proj.save

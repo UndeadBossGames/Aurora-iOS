@@ -65,7 +65,7 @@ const Personalize = (() => {
       // icons
       const grid = $('.pz-icons', el);
       const [list, cur] = await Promise.all([loadIcons(), currentIcon()]);
-      if (!cur.supported) $('.pz-icons', el).closest('.pz-sec').hidden = true;
+      if (!cur.supported) $('.pz-icons', el).closest('.pz-sec').appendChild(html('<p>iOS reports icon switching as off for this install. Try a pick anyway; if it fails, update to the newest Aurora build.</p>'));
       const paintIcons = (sel) => $$('.pz-icon', grid).forEach((b) => b.classList.toggle('on', b.dataset.id === sel));
       list.forEach((ic) => {
         const b = html(`<button class="pz-icon" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);

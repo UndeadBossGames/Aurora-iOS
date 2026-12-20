@@ -83,6 +83,18 @@ for f in assets/icons/*.png; do
   printf '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$dir/Contents.json"
 done
 
+# Tell iOS which alternate icons exist (without this, "change app icon" says it isn't supported)
+$PB -c "Delete :CFBundleIcons" "$PLIST" >/dev/null 2>&1 || true
+$PB -c "Add :CFBundleIcons dict" "$PLIST"
+$PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$PLIST"
+$PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PLIST"
+$PB -c "Add :CFBundleIcons:CFBundleAlternateIcons dict" "$PLIST"
+for f in assets/icons/*.png; do
+  name="AppIcon-$(basename "$f" .png)"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:$name dict" "$PLIST"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:$name:CFBundleIconName string $name" "$PLIST"
+done
+
 # App icon and launch screen
 ICONSET="$APP/Assets.xcassets/AppIcon.appiconset"
 for f in "$ICONSET"/*.png; do cp assets/AppIcon-1024.png "$f"; done

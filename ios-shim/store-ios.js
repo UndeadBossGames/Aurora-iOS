@@ -255,7 +255,7 @@ const StoreX = (() => {
     b.className = 'pz-icons ix-icons';
     let cur = 'classic', supported = true;
     try { const r = await plug.getIcon(); supported = r.supported !== false; cur = String(r.name || '').replace(/^AppIcon-/, '') || 'classic'; } catch { supported = !!plug; }
-    if (!supported) { b.className = ''; b.innerHTML = '<p class="shelf-subtitle">Icon changing isn\'t available on this device.</p>'; return; }
+    if (!supported) s.appendChild(html('<p class="shelf-subtitle">iOS reports icon switching as off for this install. Try a pick anyway; if it fails, update to the newest Aurora build.</p>'));
     const paint = (id) => $$('.pz-icon', b).forEach((x) => x.classList.toggle('on', x.dataset.id === id));
     (await loadIcons()).forEach((ic) => {
       const el = html(`<button class="pz-icon" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);

@@ -706,9 +706,8 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setIcon(_ call: CAPPluginCall) {
         let name = call.getString("name") ?? ""
         DispatchQueue.main.async {
-            guard UIApplication.shared.supportsAlternateIcons else { call.resolve(["ok": false, "error": "This iPhone can't change app icons"]); return }
             UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { err in
-                call.resolve(err == nil ? ["ok": true] : ["ok": false, "error": err!.localizedDescription])
+                call.resolve(err == nil ? ["ok": true] : ["ok": false, "error": "iOS couldn't switch the icon (\(err!.localizedDescription)). Update to the latest Aurora build and try again."])
             }
         }
     }
