@@ -85,6 +85,11 @@ jobs:
           tail -5 build.log
           test -d build/Build/Products/Release-iphoneos/App.app
           du -sh build/Build/Products/Release-iphoneos/App.app
+          # the alternate Home Screen icons must be in the built app: Info.plist entries and the PNGs they point at
+          APPB=build/Build/Products/Release-iphoneos/App.app
+          N=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons" "$APPB/Info.plist" | grep -c "= Dict")
+          echo "alternate icons in Info.plist: $N, loose files: $(ls $APPB/AltIcon-*@3x.png | wc -l)"
+          test "$N" -ge 50 && test "$(ls $APPB/AltIcon-*@3x.png | wc -l)" -ge 50 && test -f "$APPB/AltIcon-sunset@2x.png"
 
       - name: Package Aurora.ipa
         run: |

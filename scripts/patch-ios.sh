@@ -73,27 +73,21 @@ grep -q 'setCategory(.playback' "$DELEGATE" || { echo "patch-ios: could not add 
 python3 ios-native/patch-asset-handler.py node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift
 grep -q AuroraMediaStreamer node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift || { echo "patch-ios: could not patch the asset handler" >&2; exit 1; }
 
-# Alternate app icons (Settings > Personalize > App icon): one single-size icon set each.
-# add-native.rb turns on "include all app icon assets" so iOS can switch to them.
-for f in assets/icons/*.png; do
-  name="AppIcon-$(basename "$f" .png)"
-  dir="$APP/Assets.xcassets/$name.appiconset"
-  mkdir -p "$dir"
-  cp "$f" "$dir/icon.png"
-  printf '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$dir/Contents.json"
-done
-
-# Tell iOS which alternate icons exist (without this, "change app icon" says it isn't supported)
+# Alternate app icons (Store > App icon). Each one is a pair of loose PNGs in the app bundle
+# (AltIcon-<id>@2x/@3x.png, added to the project by add-native.rb) listed under CFBundleAlternateIcons.
+# That is the form iOS accepts without any asset-catalog tricks, and it survives Sideloadly's re-signing.
+cp assets/alt-icons/*.png "$APP/"
 $PB -c "Delete :CFBundleIcons" "$PLIST" >/dev/null 2>&1 || true
 $PB -c "Add :CFBundleIcons dict" "$PLIST"
-$PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$PLIST"
-$PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PLIST"
 $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons dict" "$PLIST"
 for f in assets/icons/*.png; do
-  name="AppIcon-$(basename "$f" .png)"
-  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:$name dict" "$PLIST"
-  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:$name:CFBundleIconName string $name" "$PLIST"
+  id="$(basename "$f" .png)"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:AppIcon-$id dict" "$PLIST"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:AppIcon-$id:CFBundleIconFiles array" "$PLIST"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:AppIcon-$id:CFBundleIconFiles:0 string AltIcon-$id" "$PLIST"
+  $PB -c "Add :CFBundleIcons:CFBundleAlternateIcons:AppIcon-$id:UIPrerenderedIcon bool false" "$PLIST"
 done
+test "$(ls assets/icons/*.png | wc -l)" = "$(ls assets/alt-icons/*@3x.png | wc -l)" || { echo "patch-ios: alternate icon files are missing" >&2; exit 1; }
 
 # App icon and launch screen
 ICONSET="$APP/Assets.xcassets/AppIcon.appiconset"

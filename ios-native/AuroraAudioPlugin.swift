@@ -696,9 +696,15 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: home screen icon
 
+    /// The alternate icon names this build registered in Info.plist.
+    static func registeredIcons() -> [String] {
+        let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
+        return ((icons?["CFBundleAlternateIcons"] as? [String: Any])?.keys).map { Array($0) } ?? []
+    }
+
     @objc func getIcon(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            call.resolve(["supported": UIApplication.shared.supportsAlternateIcons, "name": UIApplication.shared.alternateIconName ?? ""])
+            call.resolve(["supported": UIApplication.shared.supportsAlternateIcons, "name": UIApplication.shared.alternateIconName ?? "", "registered": AuroraAudioPlugin.registeredIcons().count])
         }
     }
 
@@ -706,9 +712,20 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setIcon(_ call: CAPPluginCall) {
         let name = call.getString("name") ?? ""
         DispatchQueue.main.async {
-            UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { err in
-                call.resolve(err == nil ? ["ok": true] : ["ok": false, "error": "iOS couldn't switch the icon (\(err!.localizedDescription)). Update to the latest Aurora build and try again."])
+            if !name.isEmpty && !AuroraAudioPlugin.registeredIcons().contains(name) {
+                call.resolve(["ok": false, "error": "This build doesn't include that icon. Install the newest Aurora and try again."]); return
             }
+            let app = UIApplication.shared
+            // iOS refuses an icon change while the app is not fully active
+            func go(_ tries: Int) {
+                app.setAlternateIconName(name.isEmpty ? nil : name) { err in
+                    if let e = err as NSError? {
+                        if tries > 0 && app.applicationState != .active { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(tries - 1) }; return }
+                        call.resolve(["ok": false, "error": "iOS said no (\(e.domain) \(e.code): \(e.localizedDescription))"])
+                    } else { call.resolve(["ok": true]) }
+                }
+            }
+            go(3)
         }
     }
 

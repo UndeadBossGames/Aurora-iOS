@@ -26,6 +26,12 @@ end
   target.resources_build_phase.add_file_reference(ref, true)
 end
 
+# 2b) alternate Home Screen icons: loose PNGs copied into the bundle root (patch-ios.sh put them next to the sources)
+Dir.glob(File.join(app_dir, 'App', 'AltIcon-*.png')).sort.each do |f|
+  ref = group.files.find { |x| x.path == File.basename(f) } || group.new_reference(File.basename(f))
+  target.resources_build_phase.add_file_reference(ref, true) unless target.resources_build_phase.files_references.include?(ref)
+end
+
 # 3) Python.xcframework: link + embed
 fw = proj.frameworks_group.files.find { |f| f.path == 'Python.xcframework' } || proj.frameworks_group.new_reference('Python.xcframework')
 fw.source_tree = 'SOURCE_ROOT'
@@ -68,9 +74,6 @@ target.build_configurations.each do |c|
   s['CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER'] = 'NO'
   s['SWIFT_OBJC_BRIDGING_HEADER'] = 'App/App-Bridging-Header.h'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-  s['ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS'] = 'YES'  # alternate app icons
-  alt = Dir.glob(File.join(__dir__, '..', 'assets', 'icons', '*.png')).map { |f| 'AppIcon-' + File.basename(f, '.png') }.sort
-  s['ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES'] = alt.join(' ') unless alt.empty?  # tells Xcode to list them in Info.plist so iOS lets the app switch icons
 end
 
 proj.save
