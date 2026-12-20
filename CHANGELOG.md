@@ -1,3 +1,8 @@
+## v1.8.4
+- **App icon switching fixed:** icons are now built into the app the way iOS expects (separate icon files listed in Info.plist), so tapping an icon in Store > App icon really changes it. If iOS ever refuses, the message now says why.
+- **25 more app icons (51 in all):** vinyl, gold record, headphones, moon, sunbeam, bolt, heart, star, pulse, summit, cassette, sunrise and more, plus a **Surprise me** button.
+- **More to customize in the Store:** 9 new one-tap Looks (23 total), new Style options (active tab pill/dot, song rows as cards or glass, Now Playing cover size, centered text, song-name size, progress knob, accent ring, see-through tab bar, highlight on the playing row), 16 more accent colors and 10 more backgrounds.
+
 ## v1.8.3
 - **Videos start fast:** MP4/MOV files now stream to the player in small pieces instead of being loaded whole, so videos start quickly and play reliably, including big files.
 - **Change the app icon on any iPhone:** all alternate icons are now registered with iOS, and the icon picker is always shown with a clear message if iOS refuses.
