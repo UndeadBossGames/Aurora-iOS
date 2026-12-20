@@ -5,7 +5,7 @@ const StoreX = (() => {
   const Cap = window.Capacitor || {};
   const plug = Cap.registerPlugin ? Cap.registerPlugin('AuroraAudio') : null;
   const S = () => State.settings();
-  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', heads: 'normal', chips: 'pill', playBtn: 'round', tabSize: 'normal', npBg: 'album', imgFx: 'none', motion: 'full', haptics: 'on', adapt: true, dynAccent: false, hideRowArt: false, dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false };
+  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', heads: 'normal', chips: 'pill', playBtn: 'round', tabSize: 'normal', npBg: 'album', imgFx: 'none', motion: 'full', haptics: 'on', adapt: true, dynAccent: false, hideRowArt: false, dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false, tabActive: 'none', rowStyle: 'plain', npSize: 'default', npAlign: 'left', titleSize: 'normal', progKnob: 'default', coverRing: false, tabBlur: false, nowGlowRow: false };
   const SX = () => Object.assign({}, SX_DEF, S().sx || {});
   const setSX = (k, v) => { State.setSetting('sx', { ...(S().sx || {}), [k]: v }); applySX(); };
 
@@ -150,6 +150,22 @@ const StoreX = (() => {
     if (x.bar === 'gradient') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg, var(--sp-green), #fff) !important; }');
     if (x.bar === 'rainbow') css.push('body.spot .sp-np-fill { background: linear-gradient(90deg,#ff3b3b,#ffb23b,#f9ff3b,#3bff6b,#3bd8ff,#7b3bff,#ff3bd8) !important; }');
     if (x.textSize !== '100') css.push(`body.spot .view { zoom: ${Number(x.textSize) / 100}; }`);
+    if (x.tabActive === 'pill') css.push(`body.spot .sp-tab.on svg { background: ${AL(26)}; border-radius: 14px; padding: 4px 16px; box-sizing: content-box; }`);
+    if (x.tabActive === 'dot') css.push('body.spot .sp-tab.on::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--sp-green); margin-top: 1px; }');
+    if (x.tabActive === 'accent') css.push('body.spot .sp-tab.on, body.spot .sp-tab.on svg { color: var(--sp-green) !important; }');
+    if (x.rowStyle === 'cards') css.push('body.spot .sp-lrow, body.spot .sp-row { background: rgba(255,255,255,.055); border-radius: 12px; margin: 5px 12px !important; padding-left: 10px !important; padding-right: 10px !important; }');
+    if (x.rowStyle === 'glass') css.push('body.spot .sp-lrow, body.spot .sp-row { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; margin: 5px 12px !important; padding-left: 10px !important; padding-right: 10px !important; }');
+    if (x.rowStyle === 'accent') css.push(`body.spot .sp-lrow, body.spot .sp-row { border-left: 3px solid ${AL(75)}; padding-left: 10px !important; }`);
+    if (x.npSize === 'small') css.push('body.spot .sp-np-cover { width: min(60vw, 250px) !important; margin-left: auto; margin-right: auto; }');
+    if (x.npSize === 'large') css.push('body.spot .sp-np-cover { width: 100% !important; max-width: 460px !important; }');
+    if (x.npAlign === 'center') css.push('body.spot .sp-np-names { text-align: center; } body.spot .sp-np-title, body.spot .sp-np-artist { text-align: center; }');
+    if (x.titleSize === 'big') css.push('body.spot .sp-np-title { font-size: 28px !important; } body.spot .sp-np-artist { font-size: 18px !important; }');
+    if (x.titleSize === 'small') css.push('body.spot .sp-np-title { font-size: 18px !important; } body.spot .sp-np-artist { font-size: 14px !important; }');
+    if (x.progKnob === 'hidden') css.push('body.spot .sp-np-knob { display: none !important; }');
+    if (x.progKnob === 'big') css.push('body.spot .sp-np-knob { transform: scale(1.5); }');
+    if (x.coverRing) css.push(`body.spot .sp-np-cover { box-shadow: 0 0 0 4px ${AL(85)}, 0 0 0 10px ${AL(25)}, 0 20px 50px rgba(0,0,0,.5); }`);
+    if (x.tabBlur) css.push('body.spot .sp-tabs { background: rgba(10,10,10,.35) !important; -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); }');
+    if (x.nowGlowRow) css.push(`body.spot .sp-row.playing, body.spot .sp-lrow.playing { background: ${AL(14)} !important; border-radius: 10px; }`);
     if (x.hideChips) css.push('body.spot .sp-home-top .sp-chips { display: none !important; }');
     if (x.grain) css.push('body.spot::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 9999; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'.9\' numOctaves=\'2\'/></filter><rect width=\'100%\' height=\'100%\' filter=\'url(%23n)\'/></svg>"); }');
     const bgs = x.aurora ? 'aurora' : x.bgStyle;
@@ -206,6 +222,15 @@ const StoreX = (() => {
     { name: 'Album Colors', desc: 'The whole app takes on the cover playing', accent: '#1ed760', bg: '#0e0e0e', sx: { dynAccent: true, npGlow: true, glowPlay: true, bgStyle: 'glow', mini: 'accent', bar: 'gradient' } },
     { name: 'Sakura', desc: 'Soft pink petals, round and gentle', accent: '#ffb3d1', bg: '#150a12', sx: { cover: 'soft', corners: 'soft', font: 'rounded', chips: 'outline', playBtn: 'rounded', bgStyle: 'glow', heads: 'accent' } },
     { name: 'Retro Tape', desc: 'Warm film look with a typewriter font', accent: '#ff9d3b', bg: '#120c07', sx: { font: 'typewriter', imgFx: 'warm', grain: true, cover: 'square', dividers: true, heads: 'underline', playBtn: 'square' } },
+    { name: 'Tokyo Night', desc: 'Pink and cyan, frosted, glowing', accent: '#ff4fd8', bg: '#07050f', sx: { bgStyle: 'aurora', tabbar: 'glass', mini: 'glass', tabActive: 'pill', rowStyle: 'glass', npGlow: true, bar: 'gradient', cover: 'soft' } },
+    { name: 'Gold Hour', desc: 'Black and gold, centered and elegant', accent: '#f5c451', bg: '#0a0803', sx: { font: 'didot', npAlign: 'center', npSize: 'large', heads: 'caps', tabActive: 'dot', cover: 'rounded', bar: 'thin', coverRing: true } },
+    { name: 'Mint Fresh', desc: 'Light, airy and minty', accent: '#5ef0c0', bg: '#06100d', sx: { font: 'rounded', rowStyle: 'cards', corners: 'soft', cover: 'soft', tabActive: 'pill', bgStyle: 'glow', playBtn: 'rounded' } },
+    { name: 'Midnight Library', desc: 'Quiet serif, text-first', accent: '#c3a6ff', bg: '#0b0912', sx: { font: 'palatino', hideRowArt: true, dividers: true, heads: 'underline', weight: 'light', density: 'roomy', npAlign: 'center', bar: 'thin' } },
+    { name: 'Arcade Cabinet', desc: 'Chunky, bright and loud', accent: '#ffe14a', bg: '#07060f', sx: { font: 'marker', weight: 'bold', bar: 'rainbow', cover: 'square', outline: true, rowStyle: 'accent', playBtn: 'square', titleSize: 'big', tabActive: 'accent' } },
+    { name: 'Cherry Blossom', desc: 'Pink, round and gentle', accent: '#ff8fb8', bg: '#140a10', sx: { font: 'rounded', cover: 'circle', rowStyle: 'cards', corners: 'soft', bgStyle: 'gradient', mini: 'float', tabActive: 'dot', npSize: 'small' } },
+    { name: 'Deep Focus', desc: 'Calm, dark, no distractions', accent: '#7aa2ff', bg: '#05070d', sx: { motion: 'calm', bar: 'thin', progKnob: 'hidden', cover: 'rounded', heads: 'caps', hideChips: true, npBg: 'black', npAlign: 'center' } },
+    { name: 'Stage Lights', desc: 'Big covers, big glow', accent: '#ff3b5f', bg: '#0a0306', sx: { npSize: 'large', npGlow: true, glowPlay: true, nowGlowRow: true, tabBlur: true, bgStyle: 'glow', bar: 'thick', titleSize: 'big', cover: 'soft' } },
+    { name: 'Newsprint', desc: 'Black on gray, editorial', accent: '#e8e8e8', bg: '#111111', sx: { font: 'georgia', cover: 'square', corners: 'sharp', dividers: true, heads: 'caps', weight: 'bold', imgFx: 'mono', tabActive: 'accent', playBtn: 'square' } },
     { name: 'Compact Pro', desc: 'Fit as much as possible', accent: '#1ed760', bg: '#000000', sx: { density: 'compact', cards: 'small', textSize: '90', cover: 'rounded', dividers: true } },
   ];
   const KEEP = ['haptics', 'adapt', 'motion'];
@@ -268,6 +293,11 @@ const StoreX = (() => {
       b.appendChild(el);
     });
     paint(cur);
+    const all = await loadIcons();
+    const rnd = html('<button class="pz-reset ix-surprise">🎲 Surprise me</button>');
+    rnd.onclick = () => { const now = ($('.pz-icon.on', b) || {}).dataset?.id || cur; const pool = all.filter((i) => i.id !== now); const ic = pool[Math.floor(Math.random() * pool.length)]; const el = $(`.pz-icon[data-id="${ic.id}"]`, b); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.click(); } };
+    s.insertBefore(rnd, b);
+    if (all.length) s.querySelector('.shelf-subtitle')?.append(` ${all.length} icons to pick from.`);
   }
 
   function colorsTab(body) {
@@ -290,10 +320,12 @@ const StoreX = (() => {
       ['Aurora', '#1ed760'], ['Mint', '#2de2c9'], ['Teal', '#14b8a6'], ['Sky', '#38bdf8'], ['Ocean', '#3d9bff'], ['Indigo', '#6366f1'], ['Lavender', '#9b8bff'], ['Violet', '#a855f7'],
       ['Orchid', '#d946ef'], ['Pink', '#ff5c93'], ['Rose', '#fb7185'], ['Ruby', '#ff3b4f'], ['Coral', '#ff7a59'], ['Sunset', '#ff7a45'], ['Amber', '#f59e0b'], ['Gold', '#f2c14e'],
       ['Lemon', '#fde047'], ['Lime', '#b4f03c'], ['Forest', '#22c55e'], ['Ice', '#e8f1ff'], ['White', '#ffffff'], ['Silver', '#b8b8c0'],
+      ['Peach', '#ffb38a'], ['Apricot', '#ffc86b'], ['Mango', '#ff9f1c'], ['Seafoam', '#7df0c4'], ['Cyan', '#22d3ee'], ['Cobalt', '#2f6bff'], ['Periwinkle', '#8b9dff'], ['Grape', '#8b5cf6'], ['Magenta', '#e11dff'], ['Hot pink', '#ff2e93'], ['Cherry', '#e11d48'], ['Brick', '#d9552b'], ['Sand', '#e6cf9f'], ['Olive', '#a3b83c'], ['Moss', '#6fae4f'], ['Steel', '#8fa3b8'],
     ], 'accent');
     pick('Background', 'The color behind everything', [
       ['Dark', '#121212'], ['Black', '#000000'], ['Graphite', '#1c1c1e'], ['Midnight', '#0b1020'], ['Navy', '#0a1628'], ['Plum', '#140d1c'], ['Wine', '#1a0a10'], ['Forest', '#08140d'],
       ['Coffee', '#150e09'], ['Ink blue', '#06121f'], ['Teal', '#061a1a'], ['Slate', '#161a22'],
+      ['Charcoal', '#202024'], ['Espresso', '#0d0806'], ['Aubergine', '#1a0d22'], ['Deep sea', '#04141c'], ['Pine', '#0a1a12'], ['Burgundy', '#220810'], ['Indigo night', '#0a0a24'], ['Warm gray', '#1b1917'], ['Cocoa', '#1c120c'], ['Steel blue', '#111a26'],
     ], 'appBg');
   }
 
@@ -344,6 +376,12 @@ const StoreX = (() => {
     choice(body, 'Corners', 'Cards, sheets and the mini player', 'corners', [['sharp', 'Sharp'], ['normal', 'Normal'], ['soft', 'Soft']]);
     choice(body, 'Background', 'Behind everything', 'bgStyle', [['solid', 'Solid'], ['glow', 'Top glow'], ['gradient', 'Gradient'], ['aurora', 'Moving aurora'], ['dots', 'Dots']]);
     choice(body, 'Tab bar', 'The bar at the bottom', 'tabbar', only([['labels', 'Icons + names'], ['icons', 'Icons only'], ['glass', 'Frosted glass']], 'glass', c.glass));
+    choice(body, 'Active tab', 'How the tab you are on stands out', 'tabActive', [['none', 'Default'], ['pill', 'Pill'], ['dot', 'Dot'], ['accent', 'Accent color']]);
+    choice(body, 'Song rows', 'How lists of songs look', 'rowStyle', [['plain', 'Plain'], ['cards', 'Cards'], ['glass', 'Glass cards'], ['accent', 'Accent edge']]);
+    choice(body, 'Now Playing cover size', 'The big cover while playing', 'npSize', [['small', 'Small'], ['default', 'Default'], ['large', 'Large']]);
+    choice(body, 'Now Playing text', 'Song name and artist', 'npAlign', [['left', 'Left'], ['center', 'Centered']]);
+    choice(body, 'Song name size', 'In Now Playing', 'titleSize', [['small', 'Small'], ['normal', 'Normal'], ['big', 'Big']]);
+    choice(body, 'Progress knob', 'The dot you drag', 'progKnob', [['hidden', 'Hidden'], ['default', 'Default'], ['big', 'Big']]);
     choice(body, 'Tab icon size', 'Bigger is easier to hit', 'tabSize', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]);
     choice(body, 'Mini player', 'The player above the tab bar', 'mini', only([['solid', 'Solid'], ['glass', 'Frosted glass'], ['accent', 'Accent color'], ['float', 'Floating']], 'glass', c.glass));
     choice(body, 'Play button', 'The big green button', 'playBtn', [['round', 'Round'], ['rounded', 'Rounded'], ['square', 'Square'], ['pill', 'Wide pill']]);
@@ -361,6 +399,7 @@ const StoreX = (() => {
     toggles(body, 'Effects', [
       ['glowPlay', 'Glow on the playing song', 'The cover of what\'s playing gets an accent glow'], ['shadow', 'Cover shadows', 'Art floats above the page'],
       ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'],
+      ['coverRing', 'Accent ring around the cover', 'A double ring of your accent color in Now Playing'], ['tabBlur', 'See-through tab bar', 'Blurs what scrolls behind the tab bar'], ['nowGlowRow', 'Highlight the playing row', 'A soft accent wash behind the song that is playing'],
       ['hideRowArt', 'Text-only song lists', 'Hide the small covers next to songs'], ['hideChips', 'Hide Home filter chips', 'A cleaner top of Home'],
     ]);
     toggles(body, 'This iPhone', [
@@ -416,10 +455,10 @@ const StoreX = (() => {
           body.innerHTML = '';
           ({ 'ix-looks': looksTab, 'ix-icons': iconsTab, 'ix-colors': colorsTab, 'ix-style': styleTab, 'ix-type': typeTab })[tab](body);
         } else if (!tab || tab === 'featured') {
-          const ban = html(`<button class="ix-banner"><img src="ios/icons/${esc(S().appIcon || 'classic')}.png" alt="" /><span><b>Change your app icon</b><small>${(icons && icons.length) || 26} icons for your Home Screen</small></span>${icon('chevronRight', 18)}</button>`);
+          const ban = html(`<button class="ix-banner"><img src="ios/icons/${esc(S().appIcon || 'classic')}.png" alt="" /><span><b>Change your app icon</b><small>${(icons && icons.length) || 51} icons for your Home Screen</small></span>${icon('chevronRight', 18)}</button>`);
           ban.onclick = () => App.go('store', 'ix-icons');
           body.prepend(ban);
-          const lk = html(`<button class="ix-banner ix-banner2"><span class="ix-b-ic">🎭</span><span><b>Looks</b><small>10 one-tap styles for the whole app</small></span>${icon('chevronRight', 18)}</button>`);
+          const lk = html(`<button class="ix-banner ix-banner2"><span class="ix-b-ic">🎭</span><span><b>Looks</b><small>23 one-tap styles for the whole app</small></span>${icon('chevronRight', 18)}</button>`);
           lk.onclick = () => App.go('store', 'ix-looks');
           ban.after(lk);
         }
