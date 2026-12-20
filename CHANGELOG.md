@@ -1,3 +1,8 @@
+## v1.8.3
+- **Videos start fast:** MP4/MOV files now stream to the player in small pieces instead of being loaded whole, so videos start quickly and play reliably, including big files.
+- **Change the app icon on any iPhone:** all alternate icons are now registered with iOS, and the icon picker is always shown with a clear message if iOS refuses.
+- **Smoother swipes and transitions:** the side menu follows your finger, swiping from the left edge goes back with the page sliding along, the full-screen player and menus follow your finger as you drag them down, and pages slide or fade in.
+
 ## 1.8.2
 
 - **Equalizer fixes for AirPods and every output**: the audio tap now attaches even when a file's tracks load late, supports 16-bit audio, and the Sound page shows a live status line (it says when your music is really being shaped). Videos get the same equalizer through Web Audio.
