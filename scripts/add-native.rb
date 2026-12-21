@@ -27,10 +27,12 @@ end
 end
 
 # 2b) alternate Home Screen icons: loose PNGs copied into the bundle root (patch-ios.sh put them next to the sources)
-Dir.glob(File.join(app_dir, 'App', 'AltIcon-*.png')).sort.each do |f|
+alt_files = Dir.glob(File.join(app_dir, 'App', 'AltIcon-*.png')).sort
+alt_files.each do |f|
   ref = group.files.find { |x| x.path == File.basename(f) } || group.new_reference(File.basename(f))
   target.resources_build_phase.add_file_reference(ref, true) unless target.resources_build_phase.files_references.include?(ref)
 end
+puts "add-native: added #{alt_files.length} alternate icon PNGs to Copy Bundle Resources"
 
 # 3) Python.xcframework: link + embed
 fw = proj.frameworks_group.files.find { |f| f.path == 'Python.xcframework' } || proj.frameworks_group.new_reference('Python.xcframework')

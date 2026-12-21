@@ -696,15 +696,48 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: home screen icon
 
+    /// The CFBundleIcons dictionary iOS uses for the current device idiom.
+    static func iconsDict() -> [String: Any]? {
+        let info = Bundle.main.infoDictionary
+        if UIDevice.current.userInterfaceIdiom == .pad,
+           let ipad = info?["CFBundleIcons~ipad"] as? [String: Any] {
+            return ipad
+        }
+        return info?["CFBundleIcons"] as? [String: Any]
+    }
+
     /// The alternate icon names this build registered in Info.plist.
     static func registeredIcons() -> [String] {
-        let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
-        return ((icons?["CFBundleAlternateIcons"] as? [String: Any])?.keys).map { Array($0) } ?? []
+        var names = Set<String>()
+        for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
+            if let d = Bundle.main.infoDictionary?[key] as? [String: Any],
+               let alt = d["CFBundleAlternateIcons"] as? [String: Any] {
+                names.formUnion(alt.keys)
+            }
+        }
+        return Array(names)
+    }
+
+    /// Check whether the loose @2x/@3x PNG files referenced by an alternate icon exist in the bundle.
+    static func iconFilesStatus(for name: String) -> (found2x: Bool, found3x: Bool) {
+        let id = name.hasPrefix("AppIcon-") ? String(name.dropFirst("AppIcon-".count)) : name
+        let root = Bundle.main.bundleURL
+        let fm = FileManager.default
+        let f2 = fm.fileExists(atPath: root.appendingPathComponent("AltIcon-\(id)@2x.png").path)
+        let f3 = fm.fileExists(atPath: root.appendingPathComponent("AltIcon-\(id)@3x.png").path)
+        return (f2, f3)
     }
 
     @objc func getIcon(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            call.resolve(["supported": UIApplication.shared.supportsAlternateIcons, "name": UIApplication.shared.alternateIconName ?? "", "registered": AuroraAudioPlugin.registeredIcons().count])
+            let dict = AuroraAudioPlugin.iconsDict()
+            call.resolve([
+                "supported": UIApplication.shared.supportsAlternateIcons,
+                "name": UIApplication.shared.alternateIconName ?? "",
+                "registered": AuroraAudioPlugin.registeredIcons().count,
+                "hasPrimary": dict?["CFBundlePrimaryIcon"] != nil,
+                "bundleId": Bundle.main.bundleIdentifier ?? "",
+            ])
         }
     }
 
@@ -712,17 +745,46 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setIcon(_ call: CAPPluginCall) {
         let name = call.getString("name") ?? ""
         DispatchQueue.main.async {
-            if !name.isEmpty && !AuroraAudioPlugin.registeredIcons().contains(name) {
-                call.resolve(["ok": false, "error": "This build doesn't include that icon. Install the newest Aurora and try again."]); return
-            }
             let app = UIApplication.shared
-            // iOS refuses an icon change while the app is not fully active
+            let target: String? = name.isEmpty ? nil : name
+            let current = app.alternateIconName
+            if current == target {
+                call.resolve(["ok": true, "already": true]); return
+            }
+            if let t = target, !AuroraAudioPlugin.registeredIcons().contains(t) {
+                call.resolve(["ok": false, "error": "This build doesn't include that icon (\(t)). Install the newest Aurora and try again."]); return
+            }
+            if let t = target {
+                let st = AuroraAudioPlugin.iconFilesStatus(for: t)
+                if !st.found2x && !st.found3x {
+                    call.resolve(["ok": false, "error": "The image files for \(t) are missing from this build. Reinstall the newest Aurora build."]); return
+                }
+            }
+            // iOS refuses an icon change while the app is not fully active or when SpringBoard is momentarily busy.
             func go(_ tries: Int) {
-                app.setAlternateIconName(name.isEmpty ? nil : name) { err in
-                    if let e = err as NSError? {
-                        if tries > 0 && app.applicationState != .active { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(tries - 1) }; return }
-                        call.resolve(["ok": false, "error": "iOS said no (\(e.domain) \(e.code): \(e.localizedDescription))"])
-                    } else { call.resolve(["ok": true]) }
+                app.setAlternateIconName(target) { err in
+                    DispatchQueue.main.async {
+                        if let e = err as NSError? {
+                            let transient = app.applicationState != .active
+                                || (e.domain == NSPOSIXErrorDomain && e.code == 35)
+                                || (e.domain == NSCocoaErrorDomain && e.code == 3072)
+                            if tries > 0 && transient {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(tries - 1) }
+                                return
+                            }
+                            let detail = "iOS refused (\(e.domain) \(e.code): \(e.localizedDescription))"
+                            call.resolve([
+                                "ok": false,
+                                "error": detail,
+                                "code": e.code,
+                                "domain": e.domain,
+                                "supported": app.supportsAlternateIcons,
+                                "state": app.applicationState.rawValue,
+                            ])
+                        } else {
+                            call.resolve(["ok": true])
+                        }
+                    }
                 }
             }
             go(3)

@@ -85,11 +85,15 @@ jobs:
           tail -5 build.log
           test -d build/Build/Products/Release-iphoneos/App.app
           du -sh build/Build/Products/Release-iphoneos/App.app
-          # the alternate Home Screen icons must be in the built app: Info.plist entries and the PNGs they point at
+          # the alternate Home Screen icons must be in the built app: Info.plist entries (with CFBundlePrimaryIcon + iPad) and the PNGs they point at
           APPB=build/Build/Products/Release-iphoneos/App.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon" "$APPB/Info.plist"
           N=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons" "$APPB/Info.plist" | grep -c "= Dict")
-          echo "alternate icons in Info.plist: $N, loose files: $(ls $APPB/AltIcon-*@3x.png | wc -l)"
-          test "$N" -ge 50 && test "$(ls $APPB/AltIcon-*@3x.png | wc -l)" -ge 50 && test -f "$APPB/AltIcon-sunset@2x.png"
+          NIPAD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons~ipad:CFBundleAlternateIcons" "$APPB/Info.plist" | grep -c "= Dict")
+          C2=$(ls "$APPB"/AltIcon-*@2x.png | wc -l | tr -d ' ')
+          C3=$(ls "$APPB"/AltIcon-*@3x.png | wc -l | tr -d ' ')
+          echo "alternate icons -> Info.plist: $N, iPad: $NIPAD, @2x: $C2, @3x: $C3"
+          test "$N" -ge 50 && test "$NIPAD" -ge 50 && test "$C2" -eq "$N" && test "$C3" -eq "$N" && test -f "$APPB/AltIcon-sunset@2x.png" && test -f "$APPB/AltIcon-sunset@3x.png"
 
       - name: Package Aurora.ipa
         run: |
