@@ -275,29 +275,118 @@ const StoreX = (() => {
   }
 
   async function iconsTab(body) {
-    const { s, b } = sec('App icon', 'Change the icon on your Home Screen. iOS shows a short notice when it changes.');
+    const { s, b } = sec('App icon', 'Change the icon on your Home Screen. iOS shows a short confirmation notice when it switches.');
     body.appendChild(s);
+    const all = await loadIcons();
+    let cur = 'classic', supported = true, registered = all.length - 1, hasPrimary = true, busy = false;
+    if (plug) {
+      try {
+        const r = await plug.getIcon();
+        supported = r.supported !== false;
+        cur = String(r.name || '').replace(/^AppIcon-/, '') || 'classic';
+        if (typeof r.registered === 'number') registered = r.registered;
+        if (typeof r.hasPrimary === 'boolean') hasPrimary = r.hasPrimary;
+      } catch { supported = true; }
+    } else {
+      supported = false;
+    }
+    const metaById = (id) => all.find((x) => x.id === id) || { id: 'classic', name: 'Aurora' };
+
+    // Live mini iPhone Home Screen preview card
+    const hero = html(`<div class="ix-icon-hero">
+      <div class="ix-phone-mock">
+        <div class="ix-phone-notch"></div>
+        <div class="ix-phone-grid">
+          <i class="ix-mock-tile"></i><i class="ix-mock-tile"></i><i class="ix-mock-tile"></i>
+          <div class="ix-mock-app"><img src="ios/icons/${esc(cur)}.png" alt="" /><span>Aurora</span></div>
+        </div>
+        <div class="ix-phone-dock"><i></i><i></i><i></i></div>
+      </div>
+      <div class="ix-icon-hero-t">
+        <small>Active icon</small>
+        <b class="ix-cur-name">${esc(metaById(cur).name)}</b>
+        <span>${registered > 0 ? `${all.length} icons ready in this build` : 'Preview mode — install on iPhone to switch'}</span>
+      </div>
+    </div>`);
+    s.appendChild(hero);
+
+    const errBox = html('<div class="ix-icon-err" hidden></div>');
+    s.appendChild(errBox);
+    if (!supported) {
+      errBox.hidden = false;
+      errBox.innerHTML = '<b>Icon switching is reported unavailable</b><span>If you installed via Sideloadly, make sure "Change app icon" wasn\'t overridden during signing, and try picking an icon below.</span>';
+    } else if (!hasPrimary) {
+      errBox.hidden = false;
+      errBox.innerHTML = '<b>Older build detected</b><span>Install the latest Aurora build for full Home Screen icon support.</span>';
+    }
+
+    // Search + Surprise me toolbar
+    const tools = html(`<div class="ix-icon-tools">
+      <label class="ix-icon-search">${icon('search', 16)}<input type="search" placeholder="Search ${all.length} icons…" autocomplete="off" /></label>
+      <button class="ix-surprise" type="button">Surprise me</button>
+    </div>`);
+    s.appendChild(tools);
+    s.appendChild(b);
     b.className = 'pz-icons ix-icons';
-    let cur = 'classic', supported = true;
-    try { const r = await plug.getIcon(); supported = r.supported !== false; cur = String(r.name || '').replace(/^AppIcon-/, '') || 'classic'; } catch { supported = !!plug; }
-    if (!supported) s.appendChild(html('<p class="shelf-subtitle">iOS reports icon switching as off for this install. Try a pick anyway; if it fails, update to the newest Aurora build.</p>'));
-    const paint = (id) => $$('.pz-icon', b).forEach((x) => x.classList.toggle('on', x.dataset.id === id));
-    (await loadIcons()).forEach((ic) => {
-      const el = html(`<button class="pz-icon" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
+
+    const showErr = (msg) => { errBox.hidden = !msg; if (msg) errBox.innerHTML = `<b>Couldn't switch icon</b><span>${esc(msg)}</span>`; };
+    const paint = (id) => {
+      $$('.pz-icon', b).forEach((x) => { x.classList.toggle('on', x.dataset.id === id); x.classList.remove('is-busy'); });
+      const img = $('.ix-mock-app img', hero);
+      const nm = $('.ix-cur-name', hero);
+      if (img) {
+        img.src = `ios/icons/${encodeURIComponent(id)}.png`;
+        img.classList.remove('pop');
+        void img.offsetWidth;
+        img.classList.add('pop');
+      }
+      if (nm) nm.textContent = metaById(id).name;
+    };
+
+    all.forEach((ic) => {
+      const el = html(`<button class="pz-icon" type="button" data-id="${esc(ic.id)}" data-name="${esc(ic.name.toLowerCase())}"><img src="ios/icons/${esc(ic.id)}.png" alt="" loading="lazy" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
       el.onclick = async () => {
-        if (el.classList.contains('on')) return;
+        if (busy || el.classList.contains('on')) return;
+        if (!plug) { showErr('App icon switching works on the iPhone app.'); return; }
+        busy = true;
+        showErr('');
+        el.classList.add('is-busy');
         SpotUI.haptic('select');
-        const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message }));
-        if (r && r.ok) { paint(ic.id); State.setSetting('appIcon', ic.id); } else UI.toast((r && r.error) || 'Couldn\'t change the icon');
+        const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message || String(e) }));
+        busy = false;
+        el.classList.remove('is-busy');
+        if (r && r.ok) {
+          cur = ic.id;
+          paint(ic.id);
+          State.setSetting('appIcon', ic.id);
+          SpotUI.haptic('success');
+          if (!r.already) UI.toast(`Icon changed to ${ic.name}`);
+        } else {
+          const msg = (r && r.error) || 'Couldn\'t change the icon';
+          showErr(msg);
+          UI.toast(msg, 4500);
+        }
       };
       b.appendChild(el);
     });
     paint(cur);
-    const all = await loadIcons();
-    const rnd = html('<button class="pz-reset ix-surprise">🎲 Surprise me</button>');
-    rnd.onclick = () => { const now = ($('.pz-icon.on', b) || {}).dataset?.id || cur; const pool = all.filter((i) => i.id !== now); const ic = pool[Math.floor(Math.random() * pool.length)]; const el = $(`.pz-icon[data-id="${ic.id}"]`, b); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.click(); } };
-    s.insertBefore(rnd, b);
-    if (all.length) s.querySelector('.shelf-subtitle')?.append(` ${all.length} icons to pick from.`);
+
+    const searchInput = $('input', tools);
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim().toLowerCase();
+      $$('.pz-icon', b).forEach((el) => { el.hidden = !!q && !el.dataset.name.includes(q) && !el.dataset.id.includes(q); });
+    };
+    $('.ix-surprise', tools).onclick = () => {
+      if (busy) return;
+      const now = ($('.pz-icon.on', b) || {}).dataset?.id || cur;
+      const pool = all.filter((i) => i.id !== now);
+      if (!pool.length) return;
+      const ic = pool[Math.floor(Math.random() * pool.length)];
+      searchInput.value = '';
+      $$('.pz-icon', b).forEach((el) => { el.hidden = false; });
+      const el = $(`.pz-icon[data-id="${ic.id}"]`, b);
+      if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.click(); }
+    };
   }
 
   function colorsTab(body) {

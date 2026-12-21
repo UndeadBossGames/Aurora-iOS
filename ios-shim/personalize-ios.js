@@ -66,14 +66,21 @@ const Personalize = (() => {
       const grid = $('.pz-icons', el);
       const [list, cur] = await Promise.all([loadIcons(), currentIcon()]);
       if (!cur.supported) $('.pz-icons', el).closest('.pz-sec').appendChild(html('<p>iOS reports icon switching as off for this install. Try a pick anyway; if it fails, update to the newest Aurora build.</p>'));
-      const paintIcons = (sel) => $$('.pz-icon', grid).forEach((b) => b.classList.toggle('on', b.dataset.id === sel));
+      const paintIcons = (sel) => $$('.pz-icon', grid).forEach((b) => { b.classList.toggle('on', b.dataset.id === sel); b.classList.remove('is-busy'); });
+      let iconBusy = false;
       list.forEach((ic) => {
-        const b = html(`<button class="pz-icon" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
+        const b = html(`<button class="pz-icon" type="button" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" loading="lazy" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
         b.onclick = async () => {
-          if (b.classList.contains('on')) return;
+          if (iconBusy || b.classList.contains('on')) return;
+          if (!plug) { UI.toast('App icon switching works on the iPhone app.'); return; }
+          iconBusy = true;
+          b.classList.add('is-busy');
           SpotUI.haptic('select');
-          const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message }));
-          if (r && r.ok) { paintIcons(ic.id); State.setSetting('appIcon', ic.id); } else UI.toast((r && r.error) || 'Couldn\'t change the icon');
+          const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message || String(e) }));
+          iconBusy = false;
+          b.classList.remove('is-busy');
+          if (r && r.ok) { paintIcons(ic.id); State.setSetting('appIcon', ic.id); SpotUI.haptic('success'); if (!r.already) UI.toast(`Icon changed to ${ic.name}`); }
+          else UI.toast((r && r.error) || 'Couldn\'t change the icon', 4500);
         };
         grid.appendChild(b);
       });
