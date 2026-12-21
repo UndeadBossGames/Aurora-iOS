@@ -107,9 +107,18 @@ jobs:
           name: Aurora-iOS
           path: dist/*.ipa
 
+      - name: Prepare release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          node scripts/release-notes.js "$VER"
+          echo "RELEASE_TITLE=$(cat dist/release-title.txt)" >> "$GITHUB_ENV"
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.ipa
-          generate_release_notes: true
+          name: ${{ env.RELEASE_TITLE }}
+          body_path: dist/release-body.md
+          files: dist/Aurora-iOS-*.ipa
+          generate_release_notes: false
