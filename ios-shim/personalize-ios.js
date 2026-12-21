@@ -63,6 +63,11 @@ const Personalize = (() => {
       root.appendChild(el);
 
       // icons
+      const getPlug = () => {
+        const c = window.Capacitor || {};
+        return (c.registerPlugin && c.registerPlugin('AuroraAudio')) || (c.Plugins && c.Plugins.AuroraAudio) || plug || null;
+      };
+      const withTimeout = (p, ms, msg) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error(msg)), ms); Promise.resolve(p).then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
       const grid = $('.pz-icons', el);
       const [list, cur] = await Promise.all([loadIcons(), currentIcon()]);
       if (!cur.supported) $('.pz-icons', el).closest('.pz-sec').appendChild(html('<p>iOS reports icon switching as off for this install. Try a pick anyway; if it fails, update to the newest Aurora build.</p>'));
@@ -70,18 +75,25 @@ const Personalize = (() => {
       let iconBusy = false;
       list.forEach((ic) => {
         const b = html(`<button class="pz-icon" type="button" data-id="${esc(ic.id)}"><img src="ios/icons/${esc(ic.id)}.png" alt="" loading="lazy" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
-        b.onclick = async () => {
-          if (iconBusy || b.classList.contains('on')) return;
-          if (!plug) { UI.toast('App icon switching works on the iPhone app.'); return; }
+        b.addEventListener('click', async () => {
+          if (iconBusy) { UI.toast('Still switching icon…'); return; }
+          if (b.classList.contains('on')) return;
+          const p = getPlug();
+          if (!p) { UI.toast('App icon switching works on the iPhone app.'); return; }
           iconBusy = true;
           b.classList.add('is-busy');
           SpotUI.haptic('select');
-          const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message || String(e) }));
-          iconBusy = false;
-          b.classList.remove('is-busy');
-          if (r && r.ok) { paintIcons(ic.id); State.setSetting('appIcon', ic.id); SpotUI.haptic('success'); if (!r.already) UI.toast(`Icon changed to ${ic.name}`); }
-          else UI.toast((r && r.error) || 'Couldn\'t change the icon', 4500);
-        };
+          try {
+            const r = await withTimeout(p.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }), 8000, 'Timed out waiting for iOS to answer.');
+            if (r && r.ok) { paintIcons(ic.id); State.setSetting('appIcon', ic.id); SpotUI.haptic('success'); if (!r.already) UI.toast(`Icon changed to ${ic.name}`); }
+            else UI.toast((r && r.error) || 'Couldn\'t change the icon', 4500);
+          } catch (e) {
+            UI.toast((e && e.message) || 'Couldn\'t change the icon', 4500);
+          } finally {
+            iconBusy = false;
+            b.classList.remove('is-busy');
+          }
+        });
         grid.appendChild(b);
       });
       paintIcons(cur.id);

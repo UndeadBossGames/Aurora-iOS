@@ -5,7 +5,7 @@ const StoreX = (() => {
   const Cap = window.Capacitor || {};
   const plug = Cap.registerPlugin ? Cap.registerPlugin('AuroraAudio') : null;
   const S = () => State.settings();
-  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', heads: 'normal', chips: 'pill', playBtn: 'round', tabSize: 'normal', npBg: 'album', imgFx: 'none', motion: 'full', haptics: 'on', adapt: true, dynAccent: false, hideRowArt: false, dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false, tabActive: 'none', rowStyle: 'plain', npSize: 'default', npAlign: 'left', titleSize: 'normal', progKnob: 'default', coverRing: false, tabBlur: false, nowGlowRow: false };
+  const SX_DEF = { cover: 'default', density: 'cozy', tabbar: 'labels', mini: 'solid', font: 'system', weight: 'normal', corners: 'normal', textSize: '100', bar: 'default', cards: 'normal', bgStyle: 'solid', heads: 'normal', chips: 'pill', playBtn: 'round', tabSize: 'normal', npBg: 'album', imgFx: 'none', motion: 'full', haptics: 'on', adapt: true, dynAccent: false, hideRowArt: false, dividers: false, grain: false, aurora: false, glowPlay: false, bigCovers: false, tint: false, vinyl: false, npGlow: false, shadow: false, outline: false, hideChips: false, tabActive: 'none', rowStyle: 'plain', npSize: 'default', npAlign: 'left', titleSize: 'normal', progKnob: 'default', coverRing: false, tabBlur: false, nowGlowRow: false, tabStyle: 'default', cardGlow: false, lyricsStyle: 'default', npArtShadow: 'normal' };
   const SX = () => Object.assign({}, SX_DEF, S().sx || {});
   const setSX = (k, v) => { State.setSetting('sx', { ...(S().sx || {}), [k]: v }); applySX(); };
 
@@ -22,6 +22,9 @@ const StoreX = (() => {
     ['Cotton Candy', 'Pastel pink and blue on navy.', '#ffa6d8', '#a6d4ff', '#0a0a16'], ['Emerald City', 'Rich emerald and gold.', '#2fe08a', '#f2d14e', '#04100a'],
     ['Slate Blue', 'Calm gray-blue, businesslike.', '#7aa2ff', '#9ad0ff', '#0a0e16'], ['Mocha', 'Warm coffee browns.', '#e0a878', '#f2cfa6', '#0d0805'],
     ['Vaporwave', 'Teal and magenta nostalgia.', '#00f0d0', '#ff52c8', '#0a0614'], ['Ruby Night', 'Dark red velvet.', '#ff3b5f', '#ff8aa0', '#0e0408'],
+    ['Obsidian', 'Stealth black with crisp Spotify green.', '#1ed760', '#2de2c9', '#050507'], ['Synthwave', 'Retro grid dusk in magenta and amber.', '#ff2e93', '#ffd166', '#110421'],
+    ['Copper', 'Warm brushed bronze on dark espresso.', '#f2a666', '#ffd1a3', '#0e0906'], ['Frostbite', 'Cool arctic sky on deep navy.', '#7cc6fe', '#e6f7ff', '#060c18'],
+    ['Midnight Moss', 'Botanical emerald and sage.', '#38d996', '#a8ffdf', '#040d0a'], ['Velvet Rose', 'Crimson silk with soft blush.', '#ff4d79', '#ffa6c1', '#12040a'],
   ];
   function addThemes() {
     if (typeof Store === 'undefined' || Store.__sx) return;
@@ -174,6 +177,12 @@ const StoreX = (() => {
     if (bgs === 'gradient') css.push(`body.spot { background-image: linear-gradient(160deg, ${AM(28, BG)} 0%, ${BG} 55%, ${AM(10, BG)} 100%) !important; background-attachment: fixed; }`);
     if (bgs === 'dots') css.push('body.spot { background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.5px) !important; background-size: 18px 18px; background-attachment: fixed; }');
     if (x.tint) css.push(`body.spot .sp-tabs { border-top: 2px solid ${AL(60)} !important; }`);
+    if (x.tabStyle === 'float') css.push('body.spot .sp-tabs { left: 14px !important; right: 14px !important; bottom: calc(var(--sa-bottom) + 8px) !important; height: 60px !important; padding: 8px 6px !important; border-radius: 30px !important; background: rgba(24,24,28,.72) !important; -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 12px 32px rgba(0,0,0,.55) !important; } body.spot .sp-mini { bottom: calc(var(--sa-bottom) + 76px) !important; }');
+    if (x.cardGlow) css.push(`body.spot .sp-card-cover, body.spot .sp-coll-cover { box-shadow: 0 10px 26px ${AL(24)}, inset 0 0 0 1px rgba(255,255,255,.08) !important; }`);
+    if (x.npArtShadow === 'glow') css.push(`body.spot .sp-np-img { box-shadow: 0 18px 60px ${AL(45)}, 0 10px 30px rgba(0,0,0,.55) !important; }`);
+    if (x.npArtShadow === 'flat') css.push('body.spot .sp-np-img { box-shadow: none !important; }');
+    if (x.lyricsStyle === 'big') css.push('body.spot .sp-ly-lines p { font-size: 26px !important; font-weight: 900 !important; } body.spot .sp-lyrics-body p { font-size: 32px !important; font-weight: 900 !important; }');
+    if (x.lyricsStyle === 'center') css.push('body.spot .sp-ly-lines p, body.spot .sp-lyrics-body p { text-align: center !important; }');
     if (x.motion === 'off') css.push('body.spot *, body.spot *::before, body.spot *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }');
     let el = document.getElementById('sx-css');
     if (!el) { el = document.createElement('style'); el.id = 'sx-css'; document.head.appendChild(el); }
@@ -232,6 +241,12 @@ const StoreX = (() => {
     { name: 'Stage Lights', desc: 'Big covers, big glow', accent: '#ff3b5f', bg: '#0a0306', sx: { npSize: 'large', npGlow: true, glowPlay: true, nowGlowRow: true, tabBlur: true, bgStyle: 'glow', bar: 'thick', titleSize: 'big', cover: 'soft' } },
     { name: 'Newsprint', desc: 'Black on gray, editorial', accent: '#e8e8e8', bg: '#111111', sx: { font: 'georgia', cover: 'square', corners: 'sharp', dividers: true, heads: 'caps', weight: 'bold', imgFx: 'mono', tabActive: 'accent', playBtn: 'square' } },
     { name: 'Compact Pro', desc: 'Fit as much as possible', accent: '#1ed760', bg: '#000000', sx: { density: 'compact', cards: 'small', textSize: '90', cover: 'rounded', dividers: true } },
+    { name: 'Spotify Obsidian', desc: 'Floating glass dock, stealth dark, crisp green', accent: '#1ed760', bg: '#050507', sx: { tabStyle: 'float', mini: 'float', tabActive: 'pill', bgStyle: 'glow', npArtShadow: 'glow', bar: 'thin', cover: 'rounded', rowStyle: 'plain' } },
+    { name: 'Cyberpunk', desc: 'Neon cyan on indigo with glowing cards', accent: '#00f5ff', bg: '#070614', sx: { tabStyle: 'float', cardGlow: true, bgStyle: 'aurora', bar: 'gradient', font: 'futura', npGlow: true, nowGlowRow: true, cover: 'soft' } },
+    { name: 'Rose Gold', desc: 'Warm copper & blush, soft and refined', accent: '#f2a666', bg: '#0e0906', sx: { font: 'optima', cover: 'soft', corners: 'soft', bgStyle: 'glow', npAlign: 'center', lyricsStyle: 'center', coverRing: true, tabActive: 'dot' } },
+    { name: 'Arctic Glass', desc: 'Frosted floating bars, icy blue glow', accent: '#7cc6fe', bg: '#060c18', sx: { tabStyle: 'float', mini: 'glass', bgStyle: 'aurora', cardGlow: true, rowStyle: 'glass', cover: 'soft', bar: 'thin' } },
+    { name: 'Synthwave 84', desc: 'Retro dusk pink & gold, big bold lyrics', accent: '#ff2e93', bg: '#110421', sx: { bgStyle: 'gradient', bar: 'rainbow', lyricsStyle: 'big', npArtShadow: 'glow', glowPlay: true, font: 'avenir', cover: 'rounded' } },
+    { name: 'Espresso Lounge', desc: 'Cozy vinyl vibes on deep coffee', accent: '#e0a878', bg: '#0d0805', sx: { vinyl: true, font: 'baskerville', grain: true, imgFx: 'warm', lyricsStyle: 'center', bgStyle: 'glow', mini: 'float', tabStyle: 'float' } },
   ];
   const KEEP = ['haptics', 'adapt', 'motion'];
   function applyLook(L) {
@@ -274,19 +289,34 @@ const StoreX = (() => {
     draw();
   }
 
+  const getAudioPlug = () => {
+    const c = window.Capacitor || {};
+    return (c.registerPlugin && c.registerPlugin('AuroraAudio')) || (c.Plugins && c.Plugins.AuroraAudio) || plug || null;
+  };
+  const withTimeout = (promise, ms, msg) => new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(msg)), ms);
+    Promise.resolve(promise).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+
   async function iconsTab(body) {
     const { s, b } = sec('App icon', 'Change the icon on your Home Screen. iOS shows a short confirmation notice when it switches.');
     body.appendChild(s);
     const all = await loadIcons();
-    let cur = 'classic', supported = true, registered = all.length - 1, hasPrimary = true, busy = false;
-    if (plug) {
+    const ap = getAudioPlug();
+    let cur = 'classic', supported = true, registered = 0, hasPrimary = true, iosVer = '', busy = false, lastDiag = null;
+    if (ap) {
       try {
-        const r = await plug.getIcon();
+        const r = await withTimeout(ap.getIcon(), 4000, 'getIcon timed out');
+        lastDiag = r;
         supported = r.supported !== false;
         cur = String(r.name || '').replace(/^AppIcon-/, '') || 'classic';
         if (typeof r.registered === 'number') registered = r.registered;
         if (typeof r.hasPrimary === 'boolean') hasPrimary = r.hasPrimary;
-      } catch { supported = true; }
+        if (r.ios) iosVer = String(r.ios);
+      } catch (e) {
+        lastDiag = { error: e.message || String(e) };
+        supported = true;
+      }
     } else {
       supported = false;
     }
@@ -305,22 +335,44 @@ const StoreX = (() => {
       <div class="ix-icon-hero-t">
         <small>Active icon</small>
         <b class="ix-cur-name">${esc(metaById(cur).name)}</b>
-        <span>${registered > 0 ? `${all.length} icons ready in this build` : 'Preview mode — install on iPhone to switch'}</span>
+        <span class="ix-icon-status">${registered > 0 ? `${registered} alternates ready${iosVer ? ' · iOS ' + esc(iosVer) : ''}` : ap ? 'Tap an icon below to switch' : 'Preview mode — install on iPhone to switch'}</span>
       </div>
     </div>`);
     s.appendChild(hero);
 
     const errBox = html('<div class="ix-icon-err" hidden></div>');
     s.appendChild(errBox);
-    if (!supported) {
+    const statusEl = $('.ix-icon-status', hero);
+    const setStatus = (txt) => { if (statusEl) statusEl.textContent = txt; };
+    const showErr = (title, msg, diagObj) => {
+      if (!msg) { errBox.hidden = true; errBox.innerHTML = ''; return; }
+      const diagJson = diagObj ? JSON.stringify(diagObj) : '';
       errBox.hidden = false;
-      errBox.innerHTML = '<b>Icon switching is reported unavailable</b><span>If you installed via Sideloadly, make sure "Change app icon" wasn\'t overridden during signing, and try picking an icon below.</span>';
+      errBox.innerHTML = `<b>${esc(title || 'Couldn\'t switch icon')}</b><span>${esc(msg)}</span>${diagJson ? '<button type="button" class="ix-copy-btn">Copy details</button>' : ''}`;
+      const cp = $('.ix-copy-btn', errBox);
+      if (cp) cp.onclick = async () => {
+        try { await navigator.clipboard.writeText(diagJson); UI.toast('Copied icon details'); }
+        catch { UI.toast(diagJson.slice(0, 120), 5000); }
+      };
+    };
+    if (!ap) {
+      showErr('iPhone plugin unavailable', 'This view couldn\'t connect to AuroraAudio. Make sure you opened the latest Aurora iPhone build.', { cap: !!window.Capacitor });
+    } else if (!supported) {
+      showErr('iOS reports icon switching as off', 'If you installed with Sideloadly, make sure "Change app icon" wasn\'t turned on during signing. You can still try tapping an icon below.', lastDiag);
     } else if (!hasPrimary) {
-      errBox.hidden = false;
-      errBox.innerHTML = '<b>Older build detected</b><span>Install the latest Aurora build for full Home Screen icon support.</span>';
+      showErr('Older build detected', 'Install the latest Aurora build for full Home Screen icon support.', lastDiag);
     }
 
-    // Search + Surprise me toolbar
+    // Category filter chips + Search + Surprise me toolbar
+    const NEW_IDS = new Set(['obsidian', 'cyber', 'sakura', 'emerald', 'cobalt', 'copper', 'hologram', 'synthwave', 'velvet', 'prism', 'glitch', 'jade', 'flame', 'frost', 'nebula', 'chrome', 'studio', 'orbit', 'vibe', 'spectrum']);
+    const DARK_IDS = new Set(['midnight', 'ink', 'slate', 'carbon', 'obsidian', 'vinyl', 'goldvinyl', 'moon', 'pulse', 'studio', 'prism', 'glitch', 'cyber', 'chrome', 'grid']);
+    const VIBRANT_IDS = new Set(['sunset', 'neon', 'pride', 'aurora', 'rose', 'ember', 'candy', 'crimson', 'lime', 'rainwave', 'sunbars', 'lava', 'sakura', 'hologram', 'synthwave', 'flame', 'nebula', 'vibe', 'spectrum', 'bolt', 'heart', 'play']);
+    const MINIMAL_IDS = new Set(['classic', 'mono', 'snow', 'arctic', 'frost', 'slate', 'carbon', 'ink', 'obsidian', 'chrome', 'dots', 'bars', 'wave', 'note', 'ripple']);
+    const CATS = [['all', `All (${all.length})`], ['new', 'New'], ['dark', 'Dark'], ['vibrant', 'Vibrant'], ['minimal', 'Minimal']];
+    let activeCat = 'all';
+    const catBar = html(`<div class="ix-icon-cats">${CATS.map(([k, l]) => `<button type="button" class="chip ${k === 'all' ? 'active' : ''}" data-cat="${k}">${esc(l)}</button>`).join('')}</div>`);
+    s.appendChild(catBar);
+
     const tools = html(`<div class="ix-icon-tools">
       <label class="ix-icon-search">${icon('search', 16)}<input type="search" placeholder="Search ${all.length} icons…" autocomplete="off" /></label>
       <button class="ix-surprise" type="button">Surprise me</button>
@@ -329,7 +381,6 @@ const StoreX = (() => {
     s.appendChild(b);
     b.className = 'pz-icons ix-icons';
 
-    const showErr = (msg) => { errBox.hidden = !msg; if (msg) errBox.innerHTML = `<b>Couldn't switch icon</b><span>${esc(msg)}</span>`; };
     const paint = (id) => {
       $$('.pz-icon', b).forEach((x) => { x.classList.toggle('on', x.dataset.id === id); x.classList.remove('is-busy'); });
       const img = $('.ix-mock-app img', hero);
@@ -345,45 +396,83 @@ const StoreX = (() => {
 
     all.forEach((ic) => {
       const el = html(`<button class="pz-icon" type="button" data-id="${esc(ic.id)}" data-name="${esc(ic.name.toLowerCase())}"><img src="ios/icons/${esc(ic.id)}.png" alt="" loading="lazy" /><span>${esc(ic.name)}</span><i>${icon('check', 14)}</i></button>`);
-      el.onclick = async () => {
-        if (busy || el.classList.contains('on')) return;
-        if (!plug) { showErr('App icon switching works on the iPhone app.'); return; }
+      el.addEventListener('click', async () => {
+        if (busy) { UI.toast('Still switching icon…'); return; }
+        if (el.classList.contains('on')) return;
+        const p = getAudioPlug();
+        if (!p) { showErr('iPhone plugin unavailable', 'App icon switching works in the Aurora iPhone app.', { cap: !!window.Capacitor }); return; }
         busy = true;
         showErr('');
         el.classList.add('is-busy');
+        setStatus(`Switching to ${ic.name}…`);
         SpotUI.haptic('select');
-        const r = await plug.setIcon({ name: ic.id === 'classic' ? '' : 'AppIcon-' + ic.id }).catch((e) => ({ ok: false, error: e.message || String(e) }));
-        busy = false;
-        el.classList.remove('is-busy');
-        if (r && r.ok) {
-          cur = ic.id;
-          paint(ic.id);
-          State.setSetting('appIcon', ic.id);
-          SpotUI.haptic('success');
-          if (!r.already) UI.toast(`Icon changed to ${ic.name}`);
-        } else {
-          const msg = (r && r.error) || 'Couldn\'t change the icon';
-          showErr(msg);
+        try {
+          const reqName = ic.id === 'classic' ? '' : 'AppIcon-' + ic.id;
+          const r = await withTimeout(
+            p.setIcon({ name: reqName }),
+            8000,
+            'Timed out waiting for iOS to answer. Restart your iPhone and try again.'
+          );
+          if (r && r.ok) {
+            cur = ic.id;
+            paint(ic.id);
+            State.setSetting('appIcon', ic.id);
+            SpotUI.haptic('success');
+            setStatus(`Active · ${ic.name}${iosVer ? ' · iOS ' + iosVer : ''}`);
+            if (!r.already) UI.toast(`Icon changed to ${ic.name}`);
+          } else {
+            const msg = (r && r.error) || 'iOS didn\'t change the icon.';
+            showErr('Couldn\'t switch icon', msg, r || { requested: reqName });
+            setStatus('Switch failed — see details below');
+            UI.toast(msg, 4500);
+          }
+        } catch (e) {
+          const msg = (e && e.message) || String(e);
+          showErr('Couldn\'t switch icon', msg, { error: msg, ios: iosVer, registered, supported });
+          setStatus('Switch failed — see details below');
           UI.toast(msg, 4500);
+        } finally {
+          busy = false;
+          el.classList.remove('is-busy');
         }
-      };
+      });
       b.appendChild(el);
     });
     paint(cur);
 
     const searchInput = $('input', tools);
-    searchInput.oninput = () => {
+    const applyFilter = () => {
       const q = searchInput.value.trim().toLowerCase();
-      $$('.pz-icon', b).forEach((el) => { el.hidden = !!q && !el.dataset.name.includes(q) && !el.dataset.id.includes(q); });
+      $$('.pz-icon', b).forEach((el) => {
+        const id = el.dataset.id;
+        const matchQ = !q || el.dataset.name.includes(q) || id.includes(q);
+        const matchCat = activeCat === 'all'
+          || (activeCat === 'new' && NEW_IDS.has(id))
+          || (activeCat === 'dark' && DARK_IDS.has(id))
+          || (activeCat === 'vibrant' && VIBRANT_IDS.has(id))
+          || (activeCat === 'minimal' && MINIMAL_IDS.has(id));
+        el.hidden = !(matchQ && matchCat);
+      });
     };
+    searchInput.oninput = applyFilter;
+    $$('.chip', catBar).forEach((chip) => {
+      chip.onclick = () => {
+        activeCat = chip.dataset.cat;
+        $$('.chip', catBar).forEach((c) => c.classList.toggle('active', c === chip));
+        SpotUI.haptic('select');
+        applyFilter();
+      };
+    });
     $('.ix-surprise', tools).onclick = () => {
       if (busy) return;
       const now = ($('.pz-icon.on', b) || {}).dataset?.id || cur;
       const pool = all.filter((i) => i.id !== now);
       if (!pool.length) return;
       const ic = pool[Math.floor(Math.random() * pool.length)];
+      activeCat = 'all';
+      $$('.chip', catBar).forEach((c) => c.classList.toggle('active', c.dataset.cat === 'all'));
       searchInput.value = '';
-      $$('.pz-icon', b).forEach((el) => { el.hidden = false; });
+      applyFilter();
       const el = $(`.pz-icon[data-id="${ic.id}"]`, b);
       if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.click(); }
     };
@@ -410,11 +499,13 @@ const StoreX = (() => {
       ['Orchid', '#d946ef'], ['Pink', '#ff5c93'], ['Rose', '#fb7185'], ['Ruby', '#ff3b4f'], ['Coral', '#ff7a59'], ['Sunset', '#ff7a45'], ['Amber', '#f59e0b'], ['Gold', '#f2c14e'],
       ['Lemon', '#fde047'], ['Lime', '#b4f03c'], ['Forest', '#22c55e'], ['Ice', '#e8f1ff'], ['White', '#ffffff'], ['Silver', '#b8b8c0'],
       ['Peach', '#ffb38a'], ['Apricot', '#ffc86b'], ['Mango', '#ff9f1c'], ['Seafoam', '#7df0c4'], ['Cyan', '#22d3ee'], ['Cobalt', '#2f6bff'], ['Periwinkle', '#8b9dff'], ['Grape', '#8b5cf6'], ['Magenta', '#e11dff'], ['Hot pink', '#ff2e93'], ['Cherry', '#e11d48'], ['Brick', '#d9552b'], ['Sand', '#e6cf9f'], ['Olive', '#a3b83c'], ['Moss', '#6fae4f'], ['Steel', '#8fa3b8'],
+      ['Electric', '#00f5ff'], ['Chartreuse', '#c6ff00'], ['Neon mint', '#5ef0a8'], ['Champagne', '#f2cfa6'], ['Vermilion', '#ff4d2e'], ['Copper', '#f2a666'], ['Blush', '#ff9ec4'], ['Mist', '#cdd8eb'],
     ], 'accent');
     pick('Background', 'The color behind everything', [
       ['Dark', '#121212'], ['Black', '#000000'], ['Graphite', '#1c1c1e'], ['Midnight', '#0b1020'], ['Navy', '#0a1628'], ['Plum', '#140d1c'], ['Wine', '#1a0a10'], ['Forest', '#08140d'],
       ['Coffee', '#150e09'], ['Ink blue', '#06121f'], ['Teal', '#061a1a'], ['Slate', '#161a22'],
       ['Charcoal', '#202024'], ['Espresso', '#0d0806'], ['Aubergine', '#1a0d22'], ['Deep sea', '#04141c'], ['Pine', '#0a1a12'], ['Burgundy', '#220810'], ['Indigo night', '#0a0a24'], ['Warm gray', '#1b1917'], ['Cocoa', '#1c120c'], ['Steel blue', '#111a26'],
+      ['Obsidian', '#050507'], ['Night sky', '#060c18'], ['Moss dark', '#040d0a'], ['Velvet', '#12040a'], ['Graphite blue', '#0f141e'], ['Synth dusk', '#110421'],
     ], 'appBg');
   }
 
@@ -465,9 +556,12 @@ const StoreX = (() => {
     choice(body, 'Corners', 'Cards, sheets and the mini player', 'corners', [['sharp', 'Sharp'], ['normal', 'Normal'], ['soft', 'Soft']]);
     choice(body, 'Background', 'Behind everything', 'bgStyle', [['solid', 'Solid'], ['glow', 'Top glow'], ['gradient', 'Gradient'], ['aurora', 'Moving aurora'], ['dots', 'Dots']]);
     choice(body, 'Tab bar', 'The bar at the bottom', 'tabbar', only([['labels', 'Icons + names'], ['icons', 'Icons only'], ['glass', 'Frosted glass']], 'glass', c.glass));
+    choice(body, 'Tab bar layout', 'Edge-to-edge or a floating pill', 'tabStyle', only([['default', 'Default'], ['float', 'Floating pill']], 'float', c.glass));
     choice(body, 'Active tab', 'How the tab you are on stands out', 'tabActive', [['none', 'Default'], ['pill', 'Pill'], ['dot', 'Dot'], ['accent', 'Accent color']]);
     choice(body, 'Song rows', 'How lists of songs look', 'rowStyle', [['plain', 'Plain'], ['cards', 'Cards'], ['glass', 'Glass cards'], ['accent', 'Accent edge']]);
     choice(body, 'Now Playing cover size', 'The big cover while playing', 'npSize', [['small', 'Small'], ['default', 'Default'], ['large', 'Large']]);
+    choice(body, 'Now Playing cover shadow', 'Depth behind the big artwork', 'npArtShadow', [['normal', 'Default'], ['glow', 'Accent glow'], ['flat', 'Flat']]);
+    choice(body, 'Lyrics style', 'Preview and full-screen lyrics', 'lyricsStyle', [['default', 'Default'], ['big', 'Big & bold'], ['center', 'Centered']]);
     choice(body, 'Now Playing text', 'Song name and artist', 'npAlign', [['left', 'Left'], ['center', 'Centered']]);
     choice(body, 'Song name size', 'In Now Playing', 'titleSize', [['small', 'Small'], ['normal', 'Normal'], ['big', 'Big']]);
     choice(body, 'Progress knob', 'The dot you drag', 'progKnob', [['hidden', 'Hidden'], ['default', 'Default'], ['big', 'Big']]);
@@ -487,6 +581,7 @@ const StoreX = (() => {
     ]);
     toggles(body, 'Effects', [
       ['glowPlay', 'Glow on the playing song', 'The cover of what\'s playing gets an accent glow'], ['shadow', 'Cover shadows', 'Art floats above the page'],
+      ['cardGlow', 'Ambient card glow', 'Soft accent shadow behind album and playlist covers'],
       ['grain', 'Film grain', 'A touch of texture over everything'], ['dividers', 'Row dividers', 'Thin lines between songs'], ['bigCovers', 'Bigger covers', 'Larger art on cards and rows'], ['tint', 'Accent tab bar line', 'A colored line above the tab bar'],
       ['coverRing', 'Accent ring around the cover', 'A double ring of your accent color in Now Playing'], ['tabBlur', 'See-through tab bar', 'Blurs what scrolls behind the tab bar'], ['nowGlowRow', 'Highlight the playing row', 'A soft accent wash behind the song that is playing'],
       ['hideRowArt', 'Text-only song lists', 'Hide the small covers next to songs'], ['hideChips', 'Hide Home filter chips', 'A cleaner top of Home'],
@@ -544,10 +639,10 @@ const StoreX = (() => {
           body.innerHTML = '';
           ({ 'ix-looks': looksTab, 'ix-icons': iconsTab, 'ix-colors': colorsTab, 'ix-style': styleTab, 'ix-type': typeTab })[tab](body);
         } else if (!tab || tab === 'featured') {
-          const ban = html(`<button class="ix-banner"><img src="ios/icons/${esc(S().appIcon || 'classic')}.png" alt="" /><span><b>Change your app icon</b><small>${(icons && icons.length) || 51} icons for your Home Screen</small></span>${icon('chevronRight', 18)}</button>`);
+          const ban = html(`<button class="ix-banner"><img src="ios/icons/${esc(S().appIcon || 'classic')}.png" alt="" /><span><b>Change your app icon</b><small>${(icons && icons.length) || 71} icons for your Home Screen</small></span>${icon('chevronRight', 18)}</button>`);
           ban.onclick = () => App.go('store', 'ix-icons');
           body.prepend(ban);
-          const lk = html(`<button class="ix-banner ix-banner2"><span class="ix-b-ic">🎭</span><span><b>Looks</b><small>23 one-tap styles for the whole app</small></span>${icon('chevronRight', 18)}</button>`);
+          const lk = html(`<button class="ix-banner ix-banner2"><span class="ix-b-ic">🎭</span><span><b>Looks</b><small>${LOOKS.length} one-tap styles for the whole app</small></span>${icon('chevronRight', 18)}</button>`);
           lk.onclick = () => App.go('store', 'ix-looks');
           ban.after(lk);
         }
