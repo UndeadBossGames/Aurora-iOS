@@ -1,3 +1,8 @@
+## v1.8.5
+- **App icon switching fix:** restored `CFBundlePrimaryIcon` inside `CFBundleIcons` and mirrored all alternate icons to `CFBundleIcons~ipad` for Capacitor's Universal target, added bundle file presence checks and transient-error retries (`NSPOSIXErrorDomain 35` / `NSCocoaErrorDomain 3072`), and tightened CI verification for every `@2x`/`@3x` icon file.
+- **New App Icon picker:** live mini iPhone Home Screen preview card, quick search across all 51 icons, busy pulse & double-tap guard, and an inline error card if iOS ever refuses a switch.
+- **Visual polish:** theme-aware translucent Home header and tab bar, tactile `:active` press feedback on cards/rows/shortcuts/buttons, subtle hairline borders on album art and mini player, layered ambient Now Playing glow, expanding scrub bar, and a smooth vertical fade mask on inline lyrics.
+
 ## v1.8.4
 - **App icon switching fixed:** icons are now built into the app the way iOS expects (separate icon files listed in Info.plist), so tapping an icon in Store > App icon really changes it. If iOS ever refuses, the message now says why.
 - **25 more app icons (51 in all):** vinyl, gold record, headphones, moon, sunbeam, bolt, heart, star, pulse, summit, cassette, sunrise and more, plus a **Surprise me** button.
