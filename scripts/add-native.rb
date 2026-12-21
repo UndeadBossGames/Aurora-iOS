@@ -26,13 +26,9 @@ end
   target.resources_build_phase.add_file_reference(ref, true)
 end
 
-# 2b) alternate Home Screen icons: loose PNGs copied into the bundle root (patch-ios.sh put them next to the sources)
-alt_files = Dir.glob(File.join(app_dir, 'App', 'AltIcon-*.png')).sort
-alt_files.each do |f|
-  ref = group.files.find { |x| x.path == File.basename(f) } || group.new_reference(File.basename(f))
-  target.resources_build_phase.add_file_reference(ref, true) unless target.resources_build_phase.files_references.include?(ref)
-end
-puts "add-native: added #{alt_files.length} alternate icon PNGs to Copy Bundle Resources"
+# 2b) alternate Home Screen icons live in Assets.xcassets (compiled into Assets.car by Xcode)
+alt_icon_names = Dir.glob(File.join(app_dir, 'App', 'Assets.xcassets', 'AppIcon-*.appiconset')).map { |d| File.basename(d, '.appiconset') }.sort
+puts "add-native: found #{alt_icon_names.length} alternate .appiconset entries for Asset Catalog"
 
 # 3) Python.xcframework: link + embed
 fw = proj.frameworks_group.files.find { |f| f.path == 'Python.xcframework' } || proj.frameworks_group.new_reference('Python.xcframework')
@@ -76,6 +72,11 @@ target.build_configurations.each do |c|
   s['CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER'] = 'NO'
   s['SWIFT_OBJC_BRIDGING_HEADER'] = 'App/App-Bridging-Header.h'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+  # Pure Asset Catalog alternate icons: let Xcode compile Assets.car and emit CFBundleIcons automatically
+  s['ASSETCATALOG_COMPILER_APPICON_NAME'] = 'AppIcon'
+  s['ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS'] = 'YES'
+  s['ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES'] = alt_icon_names.join(' ') unless alt_icon_names.empty?
+  s['ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR'] = 'all'
 end
 
 proj.save

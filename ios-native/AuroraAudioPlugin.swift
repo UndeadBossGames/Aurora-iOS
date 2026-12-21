@@ -718,76 +718,124 @@ public class AuroraAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         return Array(names)
     }
 
-    /// Check whether the loose @2x/@3x PNG files referenced by an alternate icon exist in the bundle.
-    static func iconFilesStatus(for name: String) -> (found2x: Bool, found3x: Bool) {
-        let id = name.hasPrefix("AppIcon-") ? String(name.dropFirst("AppIcon-".count)) : name
-        let root = Bundle.main.bundleURL
-        let fm = FileManager.default
-        let f2 = fm.fileExists(atPath: root.appendingPathComponent("AltIcon-\(id)@2x.png").path)
-        let f3 = fm.fileExists(atPath: root.appendingPathComponent("AltIcon-\(id)@3x.png").path)
-        return (f2, f3)
-    }
-
     @objc func getIcon(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             let dict = AuroraAudioPlugin.iconsDict()
+            let app = UIApplication.shared
             call.resolve([
-                "supported": UIApplication.shared.supportsAlternateIcons,
-                "name": UIApplication.shared.alternateIconName ?? "",
+                "supported": app.supportsAlternateIcons,
+                "name": app.alternateIconName ?? "",
                 "registered": AuroraAudioPlugin.registeredIcons().count,
                 "hasPrimary": dict?["CFBundlePrimaryIcon"] != nil,
                 "bundleId": Bundle.main.bundleIdentifier ?? "",
+                "ios": UIDevice.current.systemVersion,
+                "appState": app.applicationState.rawValue,
             ])
         }
     }
 
     /// name: "AppIcon-sunset" etc., or empty for the original icon. iOS shows its own little confirmation.
+    /// Uses a single-shot resolve guard + 6s watchdog so JS never hangs if iOS drops the completion callback.
     @objc func setIcon(_ call: CAPPluginCall) {
         let name = call.getString("name") ?? ""
         DispatchQueue.main.async {
             let app = UIApplication.shared
             let target: String? = name.isEmpty ? nil : name
             let current = app.alternateIconName
+            let registered = AuroraAudioPlugin.registeredIcons()
+            let diagBase: [String: Any] = [
+                "requested": name.isEmpty ? "classic" : name,
+                "current": current ?? "classic",
+                "supported": app.supportsAlternateIcons,
+                "registered": registered.count,
+                "appState": app.applicationState.rawValue,
+                "ios": UIDevice.current.systemVersion,
+                "bundleId": Bundle.main.bundleIdentifier ?? "",
+            ]
+            NSLog("[AuroraIcon] setIcon requested=%@ current=%@ supported=%d registered=%d state=%ld ios=%@",
+                  name.isEmpty ? "classic" : name, current ?? "classic", app.supportsAlternateIcons ? 1 : 0,
+                  registered.count, app.applicationState.rawValue, UIDevice.current.systemVersion)
+
             if current == target {
-                call.resolve(["ok": true, "already": true]); return
+                var ok = diagBase; ok["ok"] = true; ok["already"] = true
+                call.resolve(ok); return
             }
-            if let t = target, !AuroraAudioPlugin.registeredIcons().contains(t) {
-                call.resolve(["ok": false, "error": "This build doesn't include that icon (\(t)). Install the newest Aurora and try again."]); return
+            if let t = target, !registered.contains(t) {
+                var fail = diagBase
+                fail["ok"] = false
+                fail["error"] = "This build doesn't register \(t) in Info.plist (\(registered.count) registered). Install the latest Aurora build."
+                call.resolve(fail); return
             }
-            if let t = target {
-                let st = AuroraAudioPlugin.iconFilesStatus(for: t)
-                if !st.found2x && !st.found3x {
-                    call.resolve(["ok": false, "error": "The image files for \(t) are missing from this build. Reinstall the newest Aurora build."]); return
+
+            var finished = false
+            let finish: ([String: Any]) -> Void = { payload in
+                DispatchQueue.main.async {
+                    guard !finished else { return }
+                    finished = true
+                    var out = diagBase
+                    for (k, v) in payload { out[k] = v }
+                    NSLog("[AuroraIcon] setIcon done ok=%@ err=%@", String(describing: out["ok"] ?? false), String(describing: out["error"] ?? ""))
+                    call.resolve(out)
                 }
             }
-            // iOS refuses an icon change while the app is not fully active or when SpringBoard is momentarily busy.
+
+            // Watchdog: if iOS suppresses or drops the completion callback, verify alternateIconName directly.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) {
+                guard !finished else { return }
+                let after = app.alternateIconName
+                if after == target {
+                    finish(["ok": true, "silent": true, "name": after ?? ""])
+                } else {
+                    finish([
+                        "ok": false,
+                        "timedOut": true,
+                        "name": after ?? "",
+                        "error": "iOS did not confirm switching to \(name.isEmpty ? "Aurora" : name) (still \(after ?? "classic")). Try restarting your iPhone and picking again.",
+                    ])
+                }
+            }
+
+            // iOS refuses or cancels icon changes when the app is not fully active or SpringBoard is busy.
             func go(_ tries: Int) {
+                guard !finished else { return }
+                if app.applicationState != .active && tries > 0 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { go(tries - 1) }
+                    return
+                }
                 app.setAlternateIconName(target) { err in
                     DispatchQueue.main.async {
+                        guard !finished else { return }
                         if let e = err as NSError? {
                             let transient = app.applicationState != .active
                                 || (e.domain == NSPOSIXErrorDomain && e.code == 35)
                                 || (e.domain == NSCocoaErrorDomain && e.code == 3072)
                             if tries > 0 && transient {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { go(tries - 1) }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { go(tries - 1) }
                                 return
                             }
-                            let detail = "iOS refused (\(e.domain) \(e.code): \(e.localizedDescription))"
-                            call.resolve([
+                            finish([
                                 "ok": false,
-                                "error": detail,
+                                "error": "iOS refused (\(e.domain) \(e.code): \(e.localizedDescription))",
                                 "code": e.code,
                                 "domain": e.domain,
-                                "supported": app.supportsAlternateIcons,
-                                "state": app.applicationState.rawValue,
                             ])
                         } else {
-                            call.resolve(["ok": true])
+                            let after = app.alternateIconName
+                            if after == target {
+                                finish(["ok": true, "name": after ?? ""])
+                            } else {
+                                finish([
+                                    "ok": false,
+                                    "name": after ?? "",
+                                    "error": "iOS returned no error, but active icon is still \(after ?? "classic").",
+                                ])
+                            }
                         }
                     }
                 }
             }
-            go(3)
+            // Give the WebView tap animation a tiny beat so UIKit presents the system alert cleanly.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { go(3) }
         }
     }
 

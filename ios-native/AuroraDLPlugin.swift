@@ -370,6 +370,30 @@ public class AuroraDLPlugin: CAPPlugin, CAPBridgedPlugin {
     private var selftestStarted: TimeInterval = 0
 
     private func runSelfTest() {
+        DispatchQueue.main.async {
+            let app = UIApplication.shared
+            let icons = AuroraAudioPlugin.registeredIcons()
+            let hasPrimary = (AuroraAudioPlugin.iconsDict()?["CFBundlePrimaryIcon"] != nil)
+            self.selftest["icons"] = [
+                "supported": app.supportsAlternateIcons,
+                "registered": icons.count,
+                "hasPrimary": hasPrimary,
+                "current": app.alternateIconName ?? "classic",
+            ]
+            app.setAlternateIconName("AppIcon-sunset") { err in
+                DispatchQueue.main.async {
+                    var info = self.selftest["icons"] as? [String: Any] ?? [:]
+                    if let e = err as NSError? {
+                        info["switchErr"] = "\(e.domain) \(e.code): \(e.localizedDescription)"
+                    } else {
+                        info["switchOk"] = (app.alternateIconName == "AppIcon-sunset")
+                        info["after"] = app.alternateIconName ?? "classic"
+                    }
+                    self.selftest["icons"] = info
+                    self.writeSelfTest()
+                }
+            }
+        }
         work.async {
             self.selftest["started"] = Date().timeIntervalSince1970
             if let err = AuroraPython.start() { self.selftest["startError"] = err; self.selftest["finished"] = true; self.writeSelfTest(); return }

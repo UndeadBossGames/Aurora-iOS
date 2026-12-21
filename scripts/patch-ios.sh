@@ -73,37 +73,25 @@ grep -q 'setCategory(.playback' "$DELEGATE" || { echo "patch-ios: could not add 
 python3 ios-native/patch-asset-handler.py node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift
 grep -q AuroraMediaStreamer node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewAssetHandler.swift || { echo "patch-ios: could not patch the asset handler" >&2; exit 1; }
 
-# Alternate app icons (Store > App icon). Each one is a pair of loose PNGs in the app bundle
-# (AltIcon-<id>@2x/@3x.png, added to the project by add-native.rb) listed under CFBundleAlternateIcons.
-# Always include CFBundlePrimaryIcon AND mirror the dictionary to CFBundleIcons~ipad (Capacitor's
-# template is Universal), because iOS requires CFBundlePrimaryIcon alongside CFBundleAlternateIcons.
-cp assets/alt-icons/*.png "$APP/"
-write_bundle_icons() {
-  local KEY="$1"
-  local PRIMARY_FILE="$2"
-  $PB -c "Delete :$KEY" "$PLIST" >/dev/null 2>&1 || true
-  $PB -c "Add :$KEY dict" "$PLIST"
-  $PB -c "Add :$KEY:CFBundlePrimaryIcon dict" "$PLIST"
-  $PB -c "Add :$KEY:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
-  $PB -c "Add :$KEY:CFBundlePrimaryIcon:CFBundleIconFiles:0 string $PRIMARY_FILE" "$PLIST"
-  $PB -c "Add :$KEY:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PLIST"
-  $PB -c "Add :$KEY:CFBundlePrimaryIcon:UIPrerenderedIcon bool false" "$PLIST"
-  $PB -c "Add :$KEY:CFBundleAlternateIcons dict" "$PLIST"
-  for f in assets/icons/*.png; do
-    id="$(basename "$f" .png)"
-    $PB -c "Add :$KEY:CFBundleAlternateIcons:AppIcon-$id dict" "$PLIST"
-    $PB -c "Add :$KEY:CFBundleAlternateIcons:AppIcon-$id:CFBundleIconFiles array" "$PLIST"
-    $PB -c "Add :$KEY:CFBundleAlternateIcons:AppIcon-$id:CFBundleIconFiles:0 string AltIcon-$id" "$PLIST"
-    $PB -c "Add :$KEY:CFBundleAlternateIcons:AppIcon-$id:UIPrerenderedIcon bool false" "$PLIST"
-  done
-}
-write_bundle_icons CFBundleIcons AppIcon60x60
-write_bundle_icons "CFBundleIcons~ipad" AppIcon76x76
-ICON_SRC_CNT="$(ls assets/icons/*.png | wc -l | tr -d ' ')"
-ICON_2X_CNT="$(ls assets/alt-icons/*@2x.png | wc -l | tr -d ' ')"
-ICON_3X_CNT="$(ls assets/alt-icons/*@3x.png | wc -l | tr -d ' ')"
-test "$ICON_SRC_CNT" = "$ICON_2X_CNT" && test "$ICON_SRC_CNT" = "$ICON_3X_CNT" || { echo "patch-ios: alternate icon files are missing (src=$ICON_SRC_CNT 2x=$ICON_2X_CNT 3x=$ICON_3X_CNT)" >&2; exit 1; }
-echo "patch-ios: registered $ICON_SRC_CNT alternate icons (with CFBundlePrimaryIcon + CFBundleIcons~ipad)"
+# Alternate app icons (Store > App icon): pure Asset Catalog (.appiconset), the format modern iOS
+# (18/26/27+) and Xcode expect. Do NOT manually write CFBundleIcons in Info.plist — add-native.rb
+# configures ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES + INCLUDE_ALL_APPICON_ASSETS = YES so
+# Xcode compiles all icons into Assets.car and generates CFBundleIcons + CFBundleIcons~ipad cleanly.
+rm -f "$APP"/AltIcon-*.png
+rm -rf "$APP"/Assets.xcassets/AppIcon-*.appiconset
+ICON_SRC_CNT=0
+for f in assets/icons/*.png; do
+  name="AppIcon-$(basename "$f" .png)"
+  dir="$APP/Assets.xcassets/$name.appiconset"
+  mkdir -p "$dir"
+  cp "$f" "$dir/icon.png"
+  printf '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}\n' > "$dir/Contents.json"
+  ICON_SRC_CNT=$((ICON_SRC_CNT + 1))
+done
+# Remove any stale manual CFBundleIcons entry so Xcode is the sole author.
+$PB -c "Delete :CFBundleIcons" "$PLIST" >/dev/null 2>&1 || true
+$PB -c "Delete :CFBundleIcons~ipad" "$PLIST" >/dev/null 2>&1 || true
+echo "patch-ios: staged $ICON_SRC_CNT alternate .appiconset entries for Xcode Asset Catalog"
 
 # App icon and launch screen
 ICONSET="$APP/Assets.xcassets/AppIcon.appiconset"
